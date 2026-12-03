@@ -12,7 +12,7 @@ import {
   type RouteRun,
 } from "@/lib/api";
 
-// The map and the routes come from the back end (mock data for now).
+// The street graph is mock data; both algorithms compute routes on it.
 export default function Visualizer() {
   const [graph, setGraph] = useState<Graph | null>(null);
   const [failed, setFailed] = useState(false);
@@ -100,10 +100,21 @@ export default function Visualizer() {
     <div className="viz">
       <section className="panel map-panel">
         <RouteMap graph={graph} run={run} visitedCount={visitedCount} pathEdges={pathEdges} />
-        <ul className="legend" aria-label="Street risk">
+        <ul className="legend" aria-label="Map legend">
           <li><span className="swatch" style={{ background: "#9ca3af" }} /> Low risk</li>
           <li><span className="swatch" style={{ background: "#e8a33d" }} /> Medium risk</li>
           <li><span className="swatch" style={{ background: "#d64545" }} /> High risk</li>
+          {run && (
+            <li>
+              <span
+                className="swatch route"
+                style={{
+                  background: run.objective === "shortest" ? "#2f5d80" : "#4f7f63",
+                }}
+              />
+              Selected {run.objective} route
+            </li>
+          )}
           <li><span className="dot visited" /> Visited</li>
         </ul>
         {run && (
@@ -173,6 +184,13 @@ export default function Visualizer() {
         {failed && <p className="notice">Could not reach the back end.</p>}
 
         <h2 className="side-title">Results</h2>
+        {run && (
+          <p className="run-note">
+            {run.mock
+              ? "Canned Dijkstra result; it is not computed."
+              : `Computed ${run.algorithm} search on the mock map.`}
+          </p>
+        )}
         <div className="stats">
           <div className="stat">
             <span className="stat-label">Nodes examined</span>

@@ -1,0 +1,125 @@
+import math
+import unittest
+
+from app.algorithms.astar import a_star
+from app.algorithms.search import RISK_WEIGHT
+
+
+class AStarTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.nodes = {
+            "start": (0.0, 0.0),
+            "goal": (2.0, 0.0),
+            "middle": (1.0, 1.0),
+        }
+        self.streets = [
+            ("start", "goal", 0.9),
+            ("start", "middle", 0.1),
+            ("middle", "goal", 0.1),
+        ]
+
+    def test_shortest_objective_chooses_shorter_risky_edge(self) -> None:
+        result = a_star("start", "goal", "shortest", self.nodes, self.streets)
+
+        self.assertEqual(result["path"], ["start", "goal"])
+        self.assertEqual(result["cost"], 2.0)
+        self.assertEqual(result["metrics"]["route_risk"], 0.9)
+
+    def test_safest_objective_uses_weighted_distance_and_reports_average_risk(self) -> None:
+        result = a_star("start", "goal", "safest", self.nodes, self.streets)
+
+        self.assertEqual(result["path"], ["start", "middle", "goal"])
+        self.assertAlmostEqual(
+            result["cost"],
+            math.sqrt(2) * 2 * (1 + RISK_WEIGHT * 0.1),
+        )
+        self.assertEqual(result["metrics"]["route_risk"], 0.1)
+
+    def test_start_equal_to_goal_returns_zero_length_path(self) -> None:
+        result = a_star("start", "start", nodes=self.nodes, streets=[])
+
+        self.assertEqual(result["path"], ["start"])
+        self.assertEqual(result["metrics"]["route_length"], 0.0)
+        self.assertEqual(result["metrics"]["route_risk"], 0.0)
+
+    def test_rejects_risk_outside_normalized_range(self) -> None:
+        with self.assertRaisesRegex(ValueError, "normalized to \\[0, 1\\]"):
+            a_star(
+                "start",
+                "goal",
+                nodes=self.nodes,
+                streets=[("start", "goal", 1.1)],
+            )
+
+    def test_reports_unreachable_goal(self) -> None:
+        with self.assertRaisesRegex(ValueError, "No route found"):
+            a_star(
+                "start",
+                "goal",
+                nodes=self.nodes,
+                streets=[("start", "middle", 0.1)],
+            )
+
+    def test_cost_matches_exhaustive_search_for_both_objectives(self) -> None:
+        nodes = {
+            "start": (0.0, 0.0),
+            "upper": (1.0, 1.0),
+            "lower": (1.0, -1.0),
+            "middle": (2.0, 0.0),
+            "goal": (3.0, 0.0),
+        }
+        streets = [
+            ("start", "upper", 0.1),
+            ("upper", "middle", 0.6),
+            ("start", "lower", 0.3),
+            ("lower", "middle", 0.1),
+            ("middle", "goal", 0.2),
+            ("start", "goal", 0.8),
+        ]
+
+        for objective in ("shortest", "safest"):
+            with self.subTest(objective=objective):
+                result = a_star("start", "goal", objective, nodes, streets)
+                expected_cost = self._exhaustive_best_cost(
+                    "start", "goal", objective, nodes, streets
+                )
+                self.assertAlmostEqual(result["cost"], expected_cost)
+
+    @staticmethod
+    def _exhaustive_best_cost(
+        start: str,
+        goal: str,
+        objective: str,
+        nodes: dict[str, tuple[float, float]],
+        streets: list[tuple[str, str, float]],
+    ) -> float:
+        adjacency: dict[str, list[tuple[str, float, float]]] = {
+            node: [] for node in nodes
+        }
+        for first, second, risk in streets:
+            length = math.dist(nodes[first], nodes[second])
+            adjacency[first].append((second, length, risk))
+            adjacency[second].append((first, length, risk))
+
+        def visit(current: str, seen: set[str], cost: float) -> float:
+            if current == goal:
+                return cost
+            possible_costs = []
+            for neighbor, length, risk in adjacency[current]:
+                if neighbor in seen:
+                    continue
+                edge_cost = (
+                    length
+                    if objective == "shortest"
+                    else length * (1 + RISK_WEIGHT * risk)
+                )
+                possible_costs.append(
+                    visit(neighbor, seen | {neighbor}, cost + edge_cost)
+                )
+            return min(possible_costs, default=math.inf)
+
+        return visit(start, {start}, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

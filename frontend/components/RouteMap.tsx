@@ -45,20 +45,18 @@ export default function RouteMap({ graph, run, visitedCount, pathEdges }: Props)
     <svg
       viewBox={`${minX} ${minY} ${width} ${height}`}
       role="img"
-      aria-label="Street map with the route"
+      aria-label={
+        run
+          ? `${run.objective} route on a street-risk map`
+          : "Street-risk map with A as the start and B as the destination"
+      }
       className="route-map"
     >
-      {run && pathPoints.length > 1 && (
-        <polyline
-          points={pathPoints.map((p) => `${p.x},${p.y}`).join(" ")}
-          fill="none"
-          stroke={ROUTE_COLOR[run.objective]}
-          strokeOpacity={0.4}
-          strokeWidth={16}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      )}
+      <title>Street risk and route map</title>
+      <desc>
+        Street colors show risk: gray is low, orange is medium, and red is high.
+        {run ? ` The ${run.objective} route is highlighted.` : " A is the start and B is the destination."}
+      </desc>
 
       {graph.streets.map((s) => {
         const a = pos.get(s.from);
@@ -77,6 +75,27 @@ export default function RouteMap({ graph, run, visitedCount, pathEdges }: Props)
           />
         );
       })}
+
+      {run && pathPoints.length > 1 && (
+        <g aria-hidden="true">
+          <polyline
+            points={pathPoints.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth={12}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points={pathPoints.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="none"
+            stroke={ROUTE_COLOR[run.objective]}
+            strokeWidth={7}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+      )}
 
       {graph.nodes.map((n) => {
         const isEnd = n.id === graph.start || n.id === graph.goal;

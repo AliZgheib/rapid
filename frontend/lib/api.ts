@@ -12,10 +12,10 @@ export type Graph = {
   streets: Street[];
 };
 
-// To add an algorithm (for example A*): add it here, in ALGORITHMS, and on the back end.
-export type Algorithm = "dijkstra";
+export type Algorithm = "dijkstra" | "astar";
 export const ALGORITHMS: { id: Algorithm; label: string }[] = [
   { id: "dijkstra", label: "Dijkstra (uniform-cost)" },
+  { id: "astar", label: "A*" },
 ];
 
 export type Objective = "shortest" | "safest";

@@ -82,18 +82,23 @@ For a production deployment, configure `BACKEND_URL` to the reachable backend or
 | GET | `/api/graph` | The street map: intersections and streets with a length and a risk |
 | GET | `/api/route?algorithm=dijkstra&objective=safest` | What an algorithm visited, the route it found and the metrics |
 
-`algorithm` is `dijkstra` for now (A* is added later). `objective` is `shortest` or `safest`.
+`algorithm` is `dijkstra` or `astar`. `objective` is `shortest` or `safest`. Both algorithms are
+computed on the mock graph.
 
 Open http://localhost:8000/docs for the live list.
 
 ## Mock data
 
-The map and the routes are **mock data** so the whole project works end to end before the real parts exist. The page shows a "Mock data" badge, and the responses carry `"mock": true`.
+The street map is **mock data** so the whole project works end to end before a real map and risk
+scores exist. The page shows a "Mock data" badge. Dijkstra and A* both compute real searches over
+the mock graph and return `"mock": false`; the graph response returns `"mock": true`.
 
 - The mock map is in `backend/app/graph/mock_graph.py`.
-- The mock algorithm results are in `backend/app/algorithms/mock_runs.py`. Nothing there is computed by a real search, and there is no real run time.
+- Shared search logic is in `backend/app/algorithms/search.py`.
+- Dijkstra and A* are implemented in `backend/app/algorithms/dijkstra.py` and `backend/app/algorithms/astar.py`.
 
-When the real map and algorithms are written, keep the response shapes in `backend/app/api/routes.py` and the front end keeps working.
+The API and front end support both `dijkstra` and `astar`. Keep the response shapes in
+`backend/app/api/routes.py` consistent so the front end can use either algorithm.
 
 ## Where to add your work
 
