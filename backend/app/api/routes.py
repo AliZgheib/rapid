@@ -1,4 +1,4 @@
-"""Map and route endpoints. Both return MOCK data for now."""
+"""Map and route endpoints for the home page animation (the small example map)."""
 
 from typing import Literal
 
@@ -18,7 +18,7 @@ def get_graph() -> dict:
 
 @router.get("/route")
 def get_route(
-    algorithm: Literal["dijkstra"] = "dijkstra",
+    algorithm: Literal["dijkstra", "astar"] = "dijkstra",
     objective: Literal["shortest", "safest"] = "safest",
 ) -> dict:
     """Run one algorithm and return what it visited, the route it found and the metrics."""

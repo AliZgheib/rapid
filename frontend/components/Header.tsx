@@ -7,6 +7,7 @@ import Logo from "./Logo";
 
 const links = [
   { href: "/", label: "Home" },
+  { href: "/map", label: "Windsor map" },
   { href: "/about", label: "About" },
   { href: "/team", label: "Team" },
 ];

@@ -21,14 +21,14 @@ LOW, MEDIUM, HIGH = 0.1, 0.5, 0.9
 
 # (intersection, intersection, risk)
 STREETS: list[tuple[str, str, float]] = [
-    ("a0", "a1", LOW), ("a1", "a2", HIGH), ("a2", "a3", HIGH), ("a3", "a4", MEDIUM),
-    ("b0", "b1", HIGH), ("b1", "b2", HIGH), ("b2", "b3", MEDIUM), ("b3", "b4", MEDIUM),
-    ("c0", "c1", MEDIUM), ("c1", "c2", MEDIUM), ("c2", "c3", MEDIUM), ("c3", "c4", LOW),
+    ("a0", "a1", LOW), ("a1", "a2", MEDIUM), ("a2", "a3", MEDIUM), ("a3", "a4", LOW),
+    ("b0", "b1", HIGH), ("b1", "b2", HIGH), ("b2", "b3", HIGH), ("b3", "b4", LOW),
+    ("c0", "c1", MEDIUM), ("c1", "c2", HIGH), ("c2", "c3", HIGH), ("c3", "c4", MEDIUM),
     ("d0", "d1", LOW), ("d1", "d2", LOW), ("d2", "d3", LOW), ("d3", "d4", LOW),
-    ("a0", "b0", LOW), ("b0", "c0", MEDIUM), ("c0", "d0", MEDIUM),
-    ("a1", "b1", HIGH), ("b1", "c1", HIGH), ("c1", "d1", MEDIUM),
-    ("a2", "b2", HIGH), ("b2", "c2", HIGH), ("c2", "d2", MEDIUM),
-    ("a3", "b3", MEDIUM), ("b3", "c3", MEDIUM), ("c3", "d3", MEDIUM),
+    ("a0", "b0", LOW), ("b0", "c0", MEDIUM), ("c0", "d0", LOW),
+    ("a1", "b1", MEDIUM), ("b1", "c1", HIGH), ("c1", "d1", LOW),
+    ("a2", "b2", MEDIUM), ("b2", "c2", HIGH), ("c2", "d2", LOW),
+    ("a3", "b3", MEDIUM), ("b3", "c3", HIGH), ("c3", "d3", LOW),
     ("a4", "b4", LOW), ("b4", "c4", LOW), ("c4", "d4", LOW),
 ]
 

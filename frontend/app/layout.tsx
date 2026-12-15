@@ -28,12 +28,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body suppressHydrationWarning>
         <Header />
         {children}
-        <footer className="site-footer">
-          <div className="container">
-            COMP 8700 Introduction to Artificial Intelligence, Fall 2026, University of Windsor.
-            Team T02.
-          </div>
-        </footer>
       </body>
     </html>
   );

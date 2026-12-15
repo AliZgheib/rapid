@@ -20,19 +20,19 @@ const metrics = [
 export default function AboutPage() {
   return (
     <main>
-      <section className="hero dark">
-        <div className="container">
+      <section className="stage-wrap fold">
+        <header className="banner">
           <p className="eyebrow">About the project</p>
           <h1>Finding routes that balance distance and risk.</h1>
           <div className="grid two">
-            <div className="card on-dark">
+            <div className="card">
               <h3>The problem</h3>
               <p>
                 A map gives street lengths, not street safety. A route planner that only counts
                 distance can send people along streets with a lot of nearby incidents.
               </p>
             </div>
-            <div className="card on-dark">
+            <div className="card">
               <h3>Our idea</h3>
               <p>
                 Give every street a risk score based on nearby incidents, then search for a route
@@ -41,11 +41,9 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
-        </div>
-      </section>
+        </header>
 
-      <section className="section">
-        <div className="container">
+        <div>
           <h2>How it works</h2>
           <ol className="steps">
             {steps.map((s) => (
@@ -55,8 +53,12 @@ export default function AboutPage() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
 
-          <h2 className="gap-top">Algorithms</h2>
+      <section className="section">
+        <div className="container">
+          <h2>Algorithms</h2>
           <div className="grid two">
             <div className="card">
               <h3>Dijkstra (uniform-cost search)</h3>
@@ -67,7 +69,8 @@ export default function AboutPage() {
             <div className="card">
               <h3>A* search</h3>
               <p className="muted">
-                Adds a straight-line distance estimate to guide the search. Coming next.
+                Adds a straight-line distance estimate to guide the search, so it heads toward the
+                goal and examines fewer intersections.
               </p>
             </div>
           </div>
@@ -87,11 +90,13 @@ export default function AboutPage() {
             ))}
           </div>
 
-          <h2 className="gap-top">Status</h2>
+          <h2 className="gap-top">Data and status</h2>
           <p className="muted note">
-            The map, the risk scores and the routes you see on the home page are mock data, so the
-            pages work before the real parts exist. The real map and the real algorithms replace
-            them as the team builds them.
+            The Windsor map uses streets from OpenStreetMap and incidents from the Windsor Police
+            Service Incident Dashboard (December 2024 to December 2026). The police data is
+            anonymized to the block, so locations are approximate. The Home page animates a search
+            on a small example map. Running the algorithms on the Windsor map is the next
+            step.
           </p>
 
           <p className="muted note">

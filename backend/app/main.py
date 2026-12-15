@@ -5,7 +5,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, routes
+from app.api import health, routes, windsor
 
 app = FastAPI(title="Safest Route Planning API")
 
@@ -25,3 +25,4 @@ app.add_middleware(
 
 app.include_router(health.router, prefix="/api")
 app.include_router(routes.router, prefix="/api")
+app.include_router(windsor.router, prefix="/api")

@@ -1,205 +1,151 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { paletteFor, riskColor } from "@/lib/mapStyle";
+import { useEffect, useRef, useState } from "react";
 import RouteMap from "@/components/RouteMap";
-import {
-  ALGORITHMS,
-  getGraph,
-  getRoute,
-  type Algorithm,
-  type Graph,
-  type Objective,
-  type RouteRun,
-} from "@/lib/api";
+import { getGraph, getRoute, type Graph, type RouteRun } from "@/lib/api";
 
-// The map and the routes come from the back end (mock data for now).
+const STEP_MS = 340; // time per animation step
+const ALGORITHM = "astar"; // the routes come from A*; the page does not ask the visitor to choose
+
+// Home: one full-screen stage. The shortest route draws first, then the safest, and both stay.
 export default function Visualizer() {
+  const palette = paletteFor();
   const [graph, setGraph] = useState<Graph | null>(null);
+  const [shortest, setShortest] = useState<RouteRun | null>(null);
+  const [safest, setSafest] = useState<RouteRun | null>(null);
   const [failed, setFailed] = useState(false);
-  const [algorithm, setAlgorithm] = useState<Algorithm>("dijkstra");
-  const [objective, setObjective] = useState<Objective>("safest");
-  const [run, setRun] = useState<RouteRun | null>(null);
+  const [resetKey, setResetKey] = useState(0);
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(2);
+  const frameRef = useRef(0); // the same number, readable inside the timer
 
+  function moveTo(next: number) {
+    frameRef.current = next;
+    setFrame(next);
+  }
+
+  // Load the map and both routes once.
   useEffect(() => {
-    getGraph().then((g) => {
-      if (g) setGraph(g);
-      else setFailed(true);
-    });
+    (async () => {
+      const [g, a, b] = await Promise.all([
+        getGraph(),
+        getRoute(ALGORITHM, "shortest"),
+        getRoute(ALGORITHM, "safest"),
+      ]);
+      if (!g || !a || !b) {
+        setFailed(true);
+        return;
+      }
+      setGraph(g);
+      setShortest({ ...a, visited: [] }); // only the routes are animated, not the search
+      setSafest({ ...b, visited: [] });
+      // The animation starts by itself, but not again when you come back to a page that already ran it.
+      if (frameRef.current === 0) setPlaying(true);
+    })();
   }, []);
 
-  const total = run ? run.visited.length + (run.path.length - 1) : 0;
+  // The key's bars are as long as the routes are, so the extra distance can be seen.
+  const longest = shortest && safest ? Math.max(shortest.metrics.route_length, safest.metrics.route_length) : 1;
+  const barWidth = (run: RouteRun | null) => (run ? Math.round((run.metrics.route_length / longest) * 120) : 0);
 
+  const firstSteps = shortest ? shortest.path.length - 1 : 0;
+  const steps = firstSteps + (safest ? safest.path.length - 1 : 0);
+
+  // Draw once from A to B, then stop on the finished map.
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(() => {
-      setFrame((f) => {
-        if (f + 1 >= total) {
-          setPlaying(false);
-          return total;
-        }
-        return f + 1;
-      });
-    }, 700 / speed);
+      const next = frameRef.current + 1;
+      if (next >= steps) {
+        setPlaying(false);
+        return;
+      }
+      moveTo(next);
+    }, STEP_MS);
     return () => clearInterval(timer);
-  }, [playing, speed, total]);
+  }, [playing, steps]);
 
-  function reset() {
-    setRun(null);
-    setFrame(0);
-    setPlaying(false);
-  }
-
-  async function start(nextAlgorithm: Algorithm, nextObjective: Objective) {
-    const result = await getRoute(nextAlgorithm, nextObjective);
-    if (!result) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    setRun(result);
-    setFrame(0);
+  function replay() {
+    moveTo(0);
+    setResetKey((k) => k + 1);
     setPlaying(true);
   }
 
-  const visitedCount = run ? Math.min(frame, run.visited.length) : 0;
-  const pathEdges = run ? Math.max(0, frame - run.visited.length) : 0;
-  const done = run !== null && frame >= total;
+  const bar = `linear-gradient(90deg, ${palette.safe}, ${riskColor(palette, 0.15)}, ${riskColor(palette, 0.5)}, ${riskColor(palette, 1)})`;
 
-  let status = "Pick a goal and press Run.";
-  if (run && !done) {
-    status =
-      frame < run.visited.length
-        ? `Searching: ${visitedCount} of ${run.visited.length} intersections visited`
-        : "Search finished. Drawing the route.";
-  }
-  if (done && run) {
-    status = `Route found through ${run.path.length} intersections.`;
-  }
-
-  const primaryLabel = !run ? "Run" : done ? "Run again" : playing ? "Pause" : "Resume";
-
-  function onPrimary() {
-    if (!run || done) start(algorithm, objective);
-    else setPlaying((p) => !p);
-  }
-
-  if (failed && !graph) {
+  if (failed) {
     return (
-      <div className="notice">
-        The back end is not reachable. Start it first, then reload this page (see the README).
-      </div>
+      <main className="stage-wrap screen">
+        <div className="notice">
+          The back end is not reachable. Start it first, then reload this page (see the README).
+        </div>
+      </main>
+    );
+  }
+  if (!graph || !shortest || !safest) {
+    return (
+      <main className="stage-wrap screen">
+        <p className="muted">Loading the map...</p>
+      </main>
     );
   }
 
-  if (!graph) return <p className="muted">Loading the map...</p>;
+  // At rest the map shows both finished routes. While playing it shows the current step.
+  const shownFrame = playing ? frame : steps;
 
   return (
-    <div className="viz">
-      <section className="panel map-panel">
-        <RouteMap graph={graph} run={run} visitedCount={visitedCount} pathEdges={pathEdges} />
-        <ul className="legend" aria-label="Street risk">
-          <li><span className="swatch" style={{ background: "#9ca3af" }} /> Low risk</li>
-          <li><span className="swatch" style={{ background: "#e8a33d" }} /> Medium risk</li>
-          <li><span className="swatch" style={{ background: "#d64545" }} /> High risk</li>
-          <li><span className="dot visited" /> Visited</li>
-        </ul>
-        {run && (
-          <div className="progress" aria-hidden="true">
-            <div
-              className="progress-bar"
-              style={{ width: `${total ? Math.min(100, (frame / total) * 100) : 0}%` }}
+    <main className="stage-wrap screen">
+      <div className="stage home-stage">
+        <div className="stage-side home-side">
+          <div>
+            <p className="eyebrow">COMP 8700 &middot; Team T02</p>
+            <h1>The shortest route is not always the safest.</h1>
+            <p className="intro-lead">
+              A street map tells you how long each street is, not how safe it is. We give every street in Windsor a
+              risk score from police-reported incidents, then search for routes that balance distance and risk.
+            </p>
+          </div>
+
+          <div className="home-actions">
+            <Link href="/map" className="cta">Explore the Windsor map</Link>
+            <button type="button" className="ghost" disabled={playing} onClick={replay}>
+              {playing ? "Drawing..." : "\u21BB  Replay"}
+            </button>
+          </div>
+        </div>
+
+        <div className="home-right">
+          <div className="stage-map">
+            <RouteMap
+              graph={graph}
+              run={shortest}
+              frame={Math.min(shownFrame, firstSteps)}
+              compare={safest}
+              compareFrame={Math.max(0, shownFrame - firstSteps)}
+              palette={palette}
+              resetKey={resetKey}
             />
           </div>
-        )}
-        <p className="status" aria-live="polite">{status}</p>
-      </section>
 
-      <aside className="panel side">
-        <div className="field">
-          <span className="label">Algorithm</span>
-          <select
-            value={algorithm}
-            onChange={(e) => {
-              setAlgorithm(e.target.value as Algorithm);
-              reset();
-            }}
-            aria-label="Algorithm"
-          >
-            {ALGORITHMS.map((a) => (
-              <option key={a.id} value={a.id}>{a.label}</option>
-            ))}
-          </select>
+          <ul className="map-key" aria-label="Map key">
+            <li>
+              <span className="key-line" style={{ background: palette.shortest, width: barWidth(shortest) }} />
+              <strong>Shortest</strong>
+            </li>
+            <li>
+              <span className="key-line" style={{ background: palette.safest, width: barWidth(safest) }} />
+              <strong>Safest</strong>
+            </li>
+            <li>
+              Safer
+              <span className="risk-bar" style={{ background: bar }} />
+              Riskier streets
+            </li>
+          </ul>
         </div>
-
-        <div className="field">
-          <span className="label">Goal</span>
-          <div className="segmented" role="group" aria-label="Goal">
-            {(["shortest", "safest"] as Objective[]).map((o) => (
-              <button
-                key={o}
-                type="button"
-                className={o === objective ? "seg active " + o : "seg " + o}
-                aria-pressed={o === objective}
-                onClick={() => {
-                  setObjective(o);
-                  reset();
-                }}
-              >
-                {o === "shortest" ? "Shortest" : "Safest"}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="field">
-          <label className="label" htmlFor="speed">Speed</label>
-          <input
-            id="speed"
-            type="range"
-            min={1}
-            max={6}
-            value={speed}
-            onChange={(e) => setSpeed(Number(e.target.value))}
-          />
-        </div>
-
-        <div className="actions">
-          <button type="button" className="primary" onClick={onPrimary}>{primaryLabel}</button>
-          <button type="button" className="ghost" onClick={reset} disabled={!run}>Reset</button>
-        </div>
-        {failed && <p className="notice">Could not reach the back end.</p>}
-
-        <h2 className="side-title">Results</h2>
-        <div className="stats">
-          <div className="stat">
-            <span className="stat-label">Nodes examined</span>
-            <span className="stat-value">
-              {run ? (done ? run.metrics.nodes_examined : visitedCount) : "-"}
-            </span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Route length</span>
-            <span className="stat-value">
-              {run && done ? run.metrics.route_length.toFixed(2) : "-"}
-            </span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Route risk</span>
-            <span className="stat-value">
-              {run && done ? run.metrics.route_risk.toFixed(2) : "-"}
-            </span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Run time</span>
-            <span className="stat-value small">
-              {run ? (run.metrics.run_time_ms === null ? "n/a (mock)" : `${run.metrics.run_time_ms} ms`) : "-"}
-            </span>
-          </div>
-        </div>
-      </aside>
-    </div>
+      </div>
+    </main>
   );
 }

@@ -13,9 +13,18 @@ export type Graph = {
 };
 
 // To add an algorithm (for example A*): add it here, in ALGORITHMS, and on the back end.
-export type Algorithm = "dijkstra";
-export const ALGORITHMS: { id: Algorithm; label: string }[] = [
-  { id: "dijkstra", label: "Dijkstra (uniform-cost)" },
+export type Algorithm = "dijkstra" | "astar";
+export const ALGORITHMS: { id: Algorithm; label: string; about: string }[] = [
+  {
+    id: "dijkstra",
+    label: "Dijkstra",
+    about: "Spreads out in every direction, cheapest first, until it reaches the goal.",
+  },
+  {
+    id: "astar",
+    label: "A*",
+    about: "Adds a straight-line guess to the goal, so it heads toward the goal and examines fewer intersections.",
+  },
 ];
 
 export type Objective = "shortest" | "safest";
@@ -55,3 +64,20 @@ export const getGraph = () => getJson<Graph>("/api/graph");
 
 export const getRoute = (algorithm: Algorithm, objective: Objective) =>
   getJson<RouteRun>(`/api/route?algorithm=${algorithm}&objective=${objective}`);
+
+// ---- Real Windsor map (OpenStreetMap streets + Windsor Police incidents) ----
+
+// [lat1, lon1, lat2, lon2, risk, street name]
+export type WindsorStreet = [number, number, number, number, number, string | null];
+export type WindsorGraph = { bounds: [[number, number], [number, number]]; streets: WindsorStreet[] };
+
+// [lat, lon, index into `categories`, "YYYY-MM"]
+export type WindsorIncident = [number, number, number, string];
+export type WindsorIncidents = { categories: string[]; incidents: WindsorIncident[] };
+
+export type NearestNode = { node: number; lat: number; lon: number; distance_m: number };
+
+export const getWindsorGraph = () => getJson<WindsorGraph>("/api/windsor/graph");
+export const getWindsorIncidents = () => getJson<WindsorIncidents>("/api/windsor/incidents");
+export const getNearestNode = (lat: number, lon: number) =>
+  getJson<NearestNode>(`/api/windsor/nearest?lat=${lat}&lon=${lon}`);

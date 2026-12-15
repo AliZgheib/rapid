@@ -80,18 +80,29 @@ Open http://localhost:3000. The page shows whether it can reach the back end. Yo
 | GET | `/api/graph` | The street map: intersections and streets with a length and a risk |
 | GET | `/api/route?algorithm=dijkstra&objective=safest` | What an algorithm visited, the route it found and the metrics |
 
-`algorithm` is `dijkstra` for now (A* is added later). `objective` is `shortest` or `safest`.
+`algorithm` is `dijkstra` or `astar`. `objective` is `shortest` or `safest`. These two endpoints serve the small example map on the Home page. The Windsor map has its own endpoints under `/api/windsor/` (`graph`, `incidents`, `nearest`).
 
 Open http://localhost:8000/docs for the live list.
 
-## Mock data
+## Home page animation and the Windsor map
 
-The map and the routes are **mock data** so the whole project works end to end before the real parts exist. The page shows a "Mock data" badge, and the responses carry `"mock": true`.
+- The Home page animates the shortest and the safest route on a small **example map** (A* behind the scenes). The map is in `backend/app/graph/mock_graph.py` and the searches are in `backend/app/algorithms/mock_runs.py`. They are an illustration only, not the project's algorithms, and no run time is measured.
+- The `/map` page shows the **real Windsor map**: streets from OpenStreetMap, coloured by a risk score built from Windsor Police incidents, with the incidents as dots. Click the map to choose a start and a goal. Routes are not drawn there until Dijkstra and A* run on this map.
 
-- The mock map is in `backend/app/graph/mock_graph.py`.
-- The mock algorithm results are in `backend/app/algorithms/mock_runs.py`. Nothing there is computed by a real search, and there is no real run time.
+### Data for the Windsor map
 
-When the real map and algorithms are written, keep the response shapes in `backend/app/api/routes.py` and the front end keeps working.
+The files are in `backend/app/graph/data/`. To rebuild them (run from the `backend` folder):
+
+```
+pip install osmnx                          # only needed for the first script
+python scripts/pull_street_data.py         # OpenStreetMap streets -> windsor_streets.json
+python scripts/pull_incident_data.py       # Windsor Police incidents -> windsor_incidents.csv
+python scripts/compute_risk.py             # risk per street -> windsor_risk.json
+```
+
+`windsor_incidents.csv` has case numbers, so it is not committed. The API needs it for the incident dots. In code, `load_graph()` in `backend/app/graph/windsor_graph.py` returns the map with length and risk on every street, for the real algorithms.
+
+Sources: map data © OpenStreetMap contributors (ODbL). Incidents from the Windsor Police Service Incident Dashboard, Dec 2024 to Dec 2026. Locations are anonymized to the block, so they are approximate.
 
 ## Where to add your work
 
