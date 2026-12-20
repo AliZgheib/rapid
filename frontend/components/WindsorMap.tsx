@@ -597,9 +597,6 @@ export default function WindsorMap() {
                 </label>
               ))}
               {incidentStatus === "loading" && <p className="muted">Loading incident overlay...</p>}
-              {incidentStatus === "unavailable" && (
-                <p className="muted" style={{ display: "none" }}>Incident data unavailable. Street risk and routing are still active.</p>
-              )}
             </div>
           </div>
 
