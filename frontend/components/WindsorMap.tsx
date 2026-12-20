@@ -76,6 +76,8 @@ export default function WindsorMap() {
   const [routeComparison, setRouteComparison] = useState<any>(null);
   const [animationFrame, setAnimationFrame] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [compareAlgorithms, setCompareAlgorithms] = useState(false);
+  const [algorithmComparison, setAlgorithmComparison] = useState<any>(null);
   const routeRequest = useRef(0);
   const animationFrameRef = useRef(0);
 
@@ -212,30 +214,52 @@ export default function WindsorMap() {
     setRouteError(false);
     setRouteResult(null);
     setRouteComparison(null);
+    setAlgorithmComparison(null);
     setAnimationFrame(0);
     setIsAnimating(false);
     const requestId = ++routeRequest.current;
     if (picks.length !== 2) return;
 
-    // Fetch both shortest and safest for comparison
-    Promise.all([
-      getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "shortest", riskWeight),
-      getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "safest", riskWeight),
-    ]).then(([shortest, safest]) => {
-      if (requestId !== routeRequest.current) return;
-      
-      const route = objective === "shortest" ? shortest : safest;
-      if (!route || !shortest || !safest) {
-        setRouteError(true);
-        return;
-      }
+    if (compareAlgorithms) {
+      // Fetch from BOTH algorithms for the selected objective
+      Promise.all([
+        getWindsorRoute(picks[0].node.node, picks[1].node.node, "dijkstra", objective, riskWeight),
+        getWindsorRoute(picks[0].node.node, picks[1].node.node, "astar", objective, riskWeight),
+      ]).then(([dijkstraRoute, astarRoute]) => {
+        if (requestId !== routeRequest.current) return;
+        
+        if (!dijkstraRoute || !astarRoute) {
+          setRouteError(true);
+          return;
+        }
 
-      setRouteResult(route);
-      setRouteComparison({ shortest, safest });
-      setIsAnimating(true);
-      animationFrameRef.current = 0;
-    });
-  }, [ready, graph, picks, algorithm, objective, riskWeight]);
+        // Show A* result by default on the map
+        setRouteResult(astarRoute);
+        setAlgorithmComparison({ dijkstra: dijkstraRoute, astar: astarRoute });
+        setIsAnimating(true);
+        animationFrameRef.current = 0;
+      });
+    } else {
+      // Fetch both shortest and safest for comparison (original behavior)
+      Promise.all([
+        getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "shortest", riskWeight),
+        getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "safest", riskWeight),
+      ]).then(([shortest, safest]) => {
+        if (requestId !== routeRequest.current) return;
+        
+        const route = objective === "shortest" ? shortest : safest;
+        if (!route || !shortest || !safest) {
+          setRouteError(true);
+          return;
+        }
+
+        setRouteResult(route);
+        setRouteComparison({ shortest, safest });
+        setIsAnimating(true);
+        animationFrameRef.current = 0;
+      });
+    }
+  }, [ready, graph, picks, algorithm, objective, riskWeight, compareAlgorithms]);
 
   // Animation loop for drawing route step-by-step
   useEffect(() => {
@@ -356,19 +380,41 @@ export default function WindsorMap() {
               <div className="toggle">
                 <span className="toggle-label">Routing</span>
                 <label className="check">
-                  Algorithm
-                  <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as "astar" | "dijkstra")}>
-                    <option value="astar">A*</option>
-                    <option value="dijkstra">Dijkstra</option>
-                  </select>
+                  <input 
+                    type="checkbox" 
+                    checked={compareAlgorithms} 
+                    onChange={(e) => setCompareAlgorithms(e.target.checked)}
+                    disabled={picks.length < 2}
+                  />
+                  Compare Dijkstra vs A*
                 </label>
-                <label className="check">
-                  Objective
-                  <select value={objective} onChange={(e) => setObjective(e.target.value as "shortest" | "safest")}>
-                    <option value="safest">Safest</option>
-                    <option value="shortest">Shortest</option>
-                  </select>
-                </label>
+                {!compareAlgorithms && (
+                  <>
+                    <label className="check">
+                      Algorithm
+                      <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as "astar" | "dijkstra")}>
+                        <option value="astar">A*</option>
+                        <option value="dijkstra">Dijkstra</option>
+                      </select>
+                    </label>
+                    <label className="check">
+                      Objective
+                      <select value={objective} onChange={(e) => setObjective(e.target.value as "shortest" | "safest")}>
+                        <option value="safest">Safest</option>
+                        <option value="shortest">Shortest</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+                {compareAlgorithms && (
+                  <label className="check">
+                    Objective (both)
+                    <select value={objective} onChange={(e) => setObjective(e.target.value as "shortest" | "safest")}>
+                      <option value="safest">Safest</option>
+                      <option value="shortest">Shortest</option>
+                    </select>
+                  </label>
+                )}
                 <label className="check">
                   Risk weight: {riskWeight.toFixed(1)}
                   <input
@@ -382,7 +428,7 @@ export default function WindsorMap() {
                 </label>
                 {routeError && <p className="muted">No route could be found.</p>}
                 
-                {routeResult && routeComparison && (
+                {routeResult && routeComparison && !compareAlgorithms && (
                   <div className="route-results">
                     <p className="muted" style={{ fontSize: '0.85em', marginBottom: '0.75rem' }}>
                       <strong>For project purposes:</strong> These metrics compare search algorithms on the safety vs. distance tradeoff using Dijkstra (uniform-cost) and A* on a street map scored by police-reported incidents.
@@ -425,6 +471,79 @@ export default function WindsorMap() {
                     </button>
                   </div>
                 )}
+
+                {routeResult && algorithmComparison && compareAlgorithms && (
+                  <div className="route-results">
+                    <p className="muted" style={{ fontSize: '0.85em', marginBottom: '0.75rem' }}>
+                      <strong>For project purposes:</strong> Algorithm efficiency comparison on {objective} path. <strong>Nodes examined</strong> shows search efficiency: fewer nodes = faster/smarter search.
+                    </p>
+
+                    <div style={{ marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                        {/* Dijkstra */}
+                        <div style={{ padding: '0.75rem', backgroundColor: 'rgba(47, 93, 128, 0.05)', borderRadius: '0.375rem', border: '1px solid rgba(47, 93, 128, 0.15)' }}>
+                          <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95em', color: 'var(--accent)' }}>Dijkstra</h3>
+                          <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem 0.75rem', fontSize: '0.9em', margin: 0 }}>
+                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Distance</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.route_length.toFixed(0)} m</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Risk</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.route_risk.toFixed(3)}</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Nodes examined</dt>
+                            <dd style={{ margin: 0, fontWeight: 600, color: '#d9534f' }}>{algorithmComparison.dijkstra.metrics.nodes_examined}</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Time</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.run_time_ms.toFixed(2)} ms</dd>
+                          </dl>
+                        </div>
+
+                        {/* A* */}
+                        <div style={{ padding: '0.75rem', backgroundColor: 'rgba(76, 175, 80, 0.05)', borderRadius: '0.375rem', border: '1px solid rgba(76, 175, 80, 0.15)' }}>
+                          <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95em', color: '#4caf50' }}>A* (Heuristic)</h3>
+                          <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem 0.75rem', fontSize: '0.9em', margin: 0 }}>
+                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Distance</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.route_length.toFixed(0)} m</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Risk</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.route_risk.toFixed(3)}</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Nodes examined</dt>
+                            <dd style={{ margin: 0, fontWeight: 600, color: '#4caf50' }}>{algorithmComparison.astar.metrics.nodes_examined}</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Time</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.run_time_ms.toFixed(2)} ms</dd>
+                          </dl>
+                        </div>
+                      </div>
+
+                      {/* Efficiency Ratio */}
+                      <div style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#fffacd', borderRadius: '0.375rem', border: '1px solid #ffd700' }}>
+                        <p style={{ margin: 0, fontSize: '0.95em', fontWeight: 500, color: '#333' }}>
+                          🚀 <strong>A* is {((algorithmComparison.dijkstra.metrics.nodes_examined / algorithmComparison.astar.metrics.nodes_examined) * 100 - 100).toFixed(0)}% more efficient</strong>
+                          <br />
+                          <span style={{ fontSize: '0.85em', color: '#666' }}>
+                            A* examined {algorithmComparison.astar.metrics.nodes_examined} nodes vs Dijkstra's {algorithmComparison.dijkstra.metrics.nodes_examined}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="ghost"
+                      style={{ marginTop: '0.5rem', fontSize: '0.9em' }}
+                      disabled={isAnimating}
+                      onClick={() => {
+                        animationFrameRef.current = 0;
+                        setAnimationFrame(0);
+                        setIsAnimating(true);
+                      }}
+                    >
+                      {isAnimating ? 'Drawing...' : '↻ Replay animation'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {picks.length > 0 && (
@@ -436,6 +555,7 @@ export default function WindsorMap() {
                     setPicks([]);
                     setRouteResult(null);
                     setRouteComparison(null);
+                    setAlgorithmComparison(null);
                     setAnimationFrame(0);
                     setIsAnimating(false);
                   }}
