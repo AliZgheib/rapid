@@ -71,6 +71,7 @@ export default function WindsorMap() {
   const [objective, setObjective] = useState<"shortest" | "safest">("safest");
   const [riskWeight, setRiskWeight] = useState(1);
   const [routeError, setRouteError] = useState(false);
+  const routeRequest = useRef(0);
 
   // Load the data.
   useEffect(() => {
@@ -196,6 +197,7 @@ export default function WindsorMap() {
 
     layer.clearLayers();
     setRouteError(false);
+    const requestId = ++routeRequest.current;
     if (picks.length !== 2) return;
 
     getWindsorRoute(
@@ -205,6 +207,7 @@ export default function WindsorMap() {
       objective,
       riskWeight,
     ).then((route) => {
+      if (requestId !== routeRequest.current) return;
       if (!route) {
         setRouteError(true);
         return;
