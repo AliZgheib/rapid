@@ -1,7 +1,11 @@
 import math
 import unittest
 
-from app.algorithms.astar import a_star, a_star_windsor
+from app.algorithms.astar import (
+    a_star,
+    a_star_windsor,
+    windsor_geographic_heuristic,
+)
 from app.graph.windsor_graph import Graph, Street
 from app.algorithms.search import RISK_WEIGHT
 
@@ -60,6 +64,55 @@ class AStarTests(unittest.TestCase):
                 nodes=self.nodes,
                 streets=[("start", "middle", 0.1)],
             )
+
+    def test_windsor_geographic_heuristic_is_admissible(self) -> None:
+        graph = Graph(
+            nodes={
+                1: (42.3000, -83.0300),
+                2: (42.3010, -83.0300),
+                3: (42.3020, -83.0300),
+            },
+            adjacency={
+                1: [Street(to=2, length=120.0, risk=0.2)],
+                2: [Street(to=3, length=130.0, risk=0.1)],
+            },
+        )
+
+        for objective in ("shortest", "safest"):
+            heuristic = windsor_geographic_heuristic(graph, 3, objective)
+            remaining = 250.0
+            if objective == "safest":
+                remaining = 120.0 * 1.2 + 130.0 * 1.1
+
+            with self.subTest(objective=objective):
+                self.assertLessEqual(heuristic(1), remaining)
+
+    def test_windsor_geographic_heuristic_is_consistent(self) -> None:
+        graph = Graph(
+            nodes={
+                1: (42.3000, -83.0300),
+                2: (42.3010, -83.0300),
+                3: (42.3020, -83.0300),
+            },
+            adjacency={
+                1: [Street(to=2, length=120.0, risk=0.2)],
+                2: [Street(to=3, length=130.0, risk=0.1)],
+            },
+        )
+
+        street = graph.adjacency[1][0]
+
+        for objective in ("shortest", "safest"):
+            with self.subTest(objective=objective):
+                heuristic = windsor_geographic_heuristic(graph, 3, objective)
+                edge_cost = street.length
+                if objective == "safest":
+                    edge_cost *= 1 + RISK_WEIGHT * street.risk
+
+                self.assertLessEqual(
+                    heuristic(1),
+                    edge_cost + heuristic(street.to),
+                )
 
     def test_windsor_graph_uses_directed_stored_lengths(self) -> None:
         graph = Graph(

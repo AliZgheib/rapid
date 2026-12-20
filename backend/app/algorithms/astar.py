@@ -1,7 +1,7 @@
 """A* search for shortest and risk-adjusted routes on the street graph."""
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from app.algorithms.search import Objective, SearchResult, best_first_search
 from app.graph.mock_graph import NODES, STREETS
@@ -26,6 +26,21 @@ def a_star(
     )
 
 
+def windsor_geographic_heuristic(
+    graph: Graph,
+    goal: int,
+    objective: Objective,
+) -> Callable[[int], float]:
+    """Return a lower bound on remaining Windsor route cost in meters."""
+    if objective not in ("shortest", "safest"):
+        raise ValueError(f"Unsupported objective: {objective!r}")
+
+    def heuristic(node: int) -> float:
+        return graph.distance_m(node, goal)
+
+    return heuristic
+
+
 def a_star_windsor(
     start: int,
     goal: int,
@@ -45,6 +60,6 @@ def a_star_windsor(
         objective,
         graph.nodes,
         streets,
-        heuristic=lambda node: graph.distance_m(node, goal),
+        heuristic=windsor_geographic_heuristic(graph, goal, objective),
         directed=True,
     )
