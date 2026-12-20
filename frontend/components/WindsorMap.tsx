@@ -62,6 +62,7 @@ export default function WindsorMap() {
 
   const [graph, setGraph] = useState<WindsorGraph | null>(null);
   const [incidents, setIncidents] = useState<WindsorIncidents | null>(null);
+  const [incidentStatus, setIncidentStatus] = useState<"loading" | "loaded" | "unavailable">("loading");
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [showStreets, setShowStreets] = useState(true);
@@ -76,7 +77,14 @@ export default function WindsorMap() {
   // Load the data.
   useEffect(() => {
     getWindsorGraph().then((g) => (g ? setGraph(g) : setFailed(true)));
-    getWindsorIncidents().then((i) => i && setIncidents(i));
+    getWindsorIncidents().then((i) => {
+      if (i) {
+        setIncidents(i);
+        setIncidentStatus("loaded");
+      } else {
+        setIncidentStatus("unavailable");
+      }
+    });
   }, []);
 
   // Create the map once.
@@ -345,7 +353,7 @@ export default function WindsorMap() {
                 <input type="checkbox" checked={showStreets} onChange={(e) => setShowStreets(e.target.checked)} />
                 Streets, coloured by risk
               </label>
-              {GROUPS.map((g) => (
+              {incidentStatus === "loaded" && GROUPS.map((g) => (
                 <label key={g.id} className="check">
                   <input type="checkbox" checked={enabled.has(g.id)} onChange={() => toggle(g.id)} />
                   <span className="dot-swatch" style={{ background: g.color }} />
@@ -355,7 +363,10 @@ export default function WindsorMap() {
                   </span>
                 </label>
               ))}
-              {incidents === null && <p className="muted">Loading incidents...</p>}
+              {incidentStatus === "loading" && <p className="muted">Loading incident overlay...</p>}
+              {incidentStatus === "unavailable" && (
+                <p className="muted">Incident data unavailable. Street risk and routing are still active.</p>
+              )}
             </div>
           </div>
 
