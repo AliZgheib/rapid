@@ -424,7 +424,7 @@ export default function WindsorMap() {
                   </label>
                 )}
                 <label className="check">
-                  Risk weight: {riskWeight.toFixed(1)} {riskWeight === 0 ? "(Shortest path)" : ""}
+                  Risk weight: {riskWeight.toFixed(1)}
                   <input
                     type="range"
                     min="0"
@@ -434,6 +434,7 @@ export default function WindsorMap() {
                     onChange={(e) => setRiskWeight(Number(e.target.value))}
                   />
                 </label>
+                <p className="muted" style={{ fontSize: '0.85em', marginTop: '0.25rem', marginBottom: '0.5rem' }}>Risk weight of 0 finds the shortest path. Weight of 0 is high tolerance for risk, weight of 5 is low tolerance.</p>
                 {routeError && <p className="muted">No route could be found.</p>}
                 
                 {routeResult && routeComparison && !compareAlgorithms && (
