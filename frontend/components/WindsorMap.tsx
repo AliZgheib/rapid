@@ -393,16 +393,18 @@ export default function WindsorMap() {
                 {picks.length >= 2 && " Click again to restart."}
               </p>
               <div className="toggle">
-                <span className="toggle-label">Routing</span>
-                <label className="check">
+                <div className="toggle-switch">
                   <input 
                     type="checkbox" 
                     checked={compareAlgorithms} 
                     onChange={(e) => setCompareAlgorithms(e.target.checked)}
                     disabled={picks.length < 2}
+                    id="compare-toggle"
                   />
-                  Compare Dijkstra vs A*
-                </label>
+                  <label htmlFor="compare-toggle" className="toggle-switch-label">
+                    Compare Dijkstra vs A*
+                  </label>
+                </div>
                 {!compareAlgorithms && (
                   <>
                     <label className="check">
@@ -413,15 +415,6 @@ export default function WindsorMap() {
                       </select>
                     </label>
                   </>
-                )}
-                {compareAlgorithms && (
-                  <label className="check">
-                    Objective (both)
-                    <select value={objective} onChange={(e) => setObjective(e.target.value as "shortest" | "safest")}>
-                      <option value="safest">Safest</option>
-                      <option value="shortest">Shortest</option>
-                    </select>
-                  </label>
                 )}
                 <label className="check">
                   Risk weight: {riskWeight.toFixed(1)}
