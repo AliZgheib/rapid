@@ -5,8 +5,9 @@ The home page still uses the mock map. These feed the /map page.
 
 import csv
 import json
+import urllib.parse
+import urllib.request
 from functools import lru_cache
-
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
@@ -35,12 +36,85 @@ def _streets() -> list[list]:
     return out
 
 
+def _fetch_incidents_from_api() -> None:
+    """Fetch incidents from Windsor Police ArcGIS API and save to CSV."""
+    path = DATA / "windsor_incidents.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    LAYER = "https://services5.arcgis.com/QFS1kYToUwENLBg0/arcgis/rest/services/Incident_Reporting/FeatureServer/0/query"
+    PAGE = 2000
+
+    rows = []
+    offset = 0
+
+    while True:
+        params = {
+            "where": "1=1",
+            "outFields": "OBJECTID,occ_num,incident_datetime,category,location_block",
+            "outSR": 4326,
+            "orderByFields": "OBJECTID ASC",
+            "resultOffset": offset,
+            "resultRecordCount": PAGE,
+            "f": "json",
+        }
+        url = LAYER + "?" + urllib.parse.urlencode(params)
+
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                data = json.load(response)
+        except Exception as e:
+            print(f"Warning: Could not fetch incidents from ArcGIS API: {e}")
+            if not rows:
+                raise
+            break
+
+        if not data.get("features"):
+            break
+
+        for feature in data["features"]:
+            attrs = feature["attributes"]
+            geom = feature.get("geometry", {})
+            if not geom:
+                continue
+
+            incident_time = attrs.get("incident_datetime")
+            if isinstance(incident_time, (int, float)):
+                from datetime import datetime, timezone
+                incident_time = datetime.fromtimestamp(incident_time / 1000, tz=timezone.utc).isoformat()
+
+            rows.append({
+                "occ_num": attrs.get("occ_num", ""),
+                "datetime_utc": incident_time or "",
+                "category": attrs.get("category", ""),
+                "location_block": attrs.get("location_block", ""),
+                "lat": geom.get("y", 0),
+                "lon": geom.get("x", 0),
+            })
+
+        offset += PAGE
+        if len(data.get("features", [])) < PAGE:
+            break
+
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["occ_num", "datetime_utc", "category", "location_block", "lat", "lon"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(f"Fetched {len(rows)} incidents to {path}")
+
+
 @lru_cache(maxsize=1)
 def _incidents() -> tuple[list[str], list[list]]:
     """Incidents inside the map area: categories, and [lat, lon, category index, 'YYYY-MM']."""
     path = DATA / "windsor_incidents.csv"
+
     if not path.exists():
-        raise FileNotFoundError(path)
+        try:
+            _fetch_incidents_from_api()
+        except Exception as e:
+            print(f"Error fetching incidents: {e}")
+            return [], []
+
     meta = json.loads((DATA / "windsor_streets.json").read_text(encoding="utf-8"))
     lats = [n["lat"] for n in meta["nodes"]]
     lons = [n["lon"] for n in meta["nodes"]]
@@ -76,12 +150,11 @@ def windsor_graph() -> dict:
 @router.get("/incidents")
 def windsor_incidents() -> dict:
     """Police-reported incidents inside the map area (approximate, block level)."""
-    try:
-        categories, rows = _incidents()
-    except FileNotFoundError:
+    categories, rows = _incidents()
+    if not rows:
         raise HTTPException(
-            status_code=404,
-            detail="windsor_incidents.csv is missing. Run scripts/pull_incident_data.py first.",
+            status_code=503,
+            detail="Incident data could not be loaded. The service may be temporarily unavailable.",
         )
     return {"categories": categories, "incidents": rows}
 
