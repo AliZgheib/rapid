@@ -1,8 +1,9 @@
 import unittest
 import math
 
-from app.algorithms.astar import a_star
-from app.algorithms.dijkstra import dijkstra
+from app.algorithms.astar import a_star, a_star_windsor
+from app.algorithms.dijkstra import dijkstra, dijkstra_windsor
+from app.graph.windsor_graph import Graph, Street
 from app.graph.mock_graph import GOAL, START
 
 
@@ -38,6 +39,30 @@ class DijkstraTests(unittest.TestCase):
                 dijkstra_result = dijkstra(START, GOAL, objective)
                 astar_result = a_star(START, GOAL, objective)
                 self.assertAlmostEqual(dijkstra_result["cost"], astar_result["cost"])
+
+    def test_windsor_astar_and_dijkstra_match_optimal_cost(self) -> None:
+        graph = Graph(
+            nodes={
+                1: (42.3000, -83.0300),
+                2: (42.3010, -83.0300),
+                3: (42.3020, -83.0300),
+            },
+            adjacency={
+                1: [
+                    Street(to=2, length=120.0, risk=0.2),
+                    Street(to=3, length=300.0, risk=0.1),
+                ],
+                2: [Street(to=3, length=130.0, risk=0.1)],
+            },
+        )
+
+        for objective in ("shortest", "safest"):
+            with self.subTest(objective=objective):
+                astar_result = a_star_windsor(1, 3, objective, graph)
+                dijkstra_result = dijkstra_windsor(1, 3, objective, graph)
+                self.assertAlmostEqual(
+                    astar_result["cost"], dijkstra_result["cost"]
+                )
 
     def test_start_equal_to_goal_returns_zero_length_path(self) -> None:
         result = dijkstra("start", "start", nodes={"start": (0.0, 0.0)}, streets=[])

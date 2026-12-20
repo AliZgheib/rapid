@@ -12,6 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 
 from app.algorithms.astar import a_star_windsor
+from app.algorithms.dijkstra import dijkstra_windsor
 from app.graph.windsor_graph import DATA, load_graph
 
 router = APIRouter(prefix="/windsor")
@@ -89,15 +90,20 @@ def windsor_route(
     start: int,
     goal: int,
     objective: Literal["shortest", "safest"] = "safest",
+    algorithm: Literal["astar", "dijkstra"] = "astar",
 ) -> dict:
     """Run A* between two Windsor intersections."""
     graph = load_graph()
     if start not in graph.nodes or goal not in graph.nodes:
         raise HTTPException(status_code=404, detail="Unknown Windsor intersection")
 
-    result = a_star_windsor(start, goal, objective, graph)
+    result = (
+        dijkstra_windsor(start, goal, objective, graph)
+        if algorithm == "dijkstra"
+        else a_star_windsor(start, goal, objective, graph)
+    )
     return {
-        "algorithm": "astar",
+        "algorithm": algorithm,
         "objective": objective,
         "start": start,
         "goal": goal,
