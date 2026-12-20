@@ -6,10 +6,10 @@ The home page still uses the mock map. These feed the /map page.
 import csv
 import json
 import urllib.parse
-import urllib.request
 from functools import lru_cache
 from typing import Literal
 
+import httpx
 from fastapi import APIRouter, HTTPException
 
 from app.algorithms.astar import a_star_windsor
@@ -47,53 +47,54 @@ def _fetch_incidents_from_api() -> None:
     rows = []
     offset = 0
 
-    while True:
-        params = {
-            "where": "1=1",
-            "outFields": "OBJECTID,occ_num,incident_datetime,category,location_block",
-            "outSR": 4326,
-            "orderByFields": "OBJECTID ASC",
-            "resultOffset": offset,
-            "resultRecordCount": PAGE,
-            "f": "json",
-        }
-        url = LAYER + "?" + urllib.parse.urlencode(params)
+    with httpx.Client(timeout=60) as client:
+        while True:
+            params = {
+                "where": "1=1",
+                "outFields": "OBJECTID,occ_num,incident_datetime,category,location_block",
+                "outSR": 4326,
+                "orderByFields": "OBJECTID ASC",
+                "resultOffset": offset,
+                "resultRecordCount": PAGE,
+                "f": "json",
+            }
 
-        try:
-            with urllib.request.urlopen(url, timeout=60) as response:
-                data = json.load(response)
-        except Exception as e:
-            print(f"Warning: Could not fetch incidents from ArcGIS API: {e}")
-            if not rows:
-                raise
-            break
+            try:
+                res = client.get(LAYER, params=params)
+                res.raise_for_status()
+                data = res.json()
+            except Exception as e:
+                print(f"Warning: Could not fetch incidents from ArcGIS API (offset {offset}): {e}")
+                if not rows:
+                    raise
+                break
 
-        if not data.get("features"):
-            break
+            if not data.get("features"):
+                break
 
-        for feature in data["features"]:
-            attrs = feature["attributes"]
-            geom = feature.get("geometry", {})
-            if not geom:
-                continue
+            for feature in data["features"]:
+                attrs = feature["attributes"]
+                geom = feature.get("geometry", {})
+                if not geom:
+                    continue
 
-            incident_time = attrs.get("incident_datetime")
-            if isinstance(incident_time, (int, float)):
-                from datetime import datetime, timezone
-                incident_time = datetime.fromtimestamp(incident_time / 1000, tz=timezone.utc).isoformat()
+                incident_time = attrs.get("incident_datetime")
+                if isinstance(incident_time, (int, float)):
+                    from datetime import datetime, timezone
+                    incident_time = datetime.fromtimestamp(incident_time / 1000, tz=timezone.utc).isoformat()
 
-            rows.append({
-                "occ_num": attrs.get("occ_num", ""),
-                "datetime_utc": incident_time or "",
-                "category": attrs.get("category", ""),
-                "location_block": attrs.get("location_block", ""),
-                "lat": geom.get("y", 0),
-                "lon": geom.get("x", 0),
-            })
+                rows.append({
+                    "occ_num": attrs.get("occ_num", ""),
+                    "datetime_utc": incident_time or "",
+                    "category": attrs.get("category", ""),
+                    "location_block": attrs.get("location_block", ""),
+                    "lat": geom.get("y", 0),
+                    "lon": geom.get("x", 0),
+                })
 
-        offset += PAGE
-        if len(data.get("features", [])) < PAGE:
-            break
+            offset += PAGE
+            if len(data.get("features", [])) < PAGE:
+                break
 
     with path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=["occ_num", "datetime_utc", "category", "location_block", "lat", "lon"])

@@ -1,5 +1,6 @@
 // One place for talking to the back end. Add a function here for each new endpoint.
 // A trailing slash on the address is removed, so ".../" and "..." both work.
+// Priority: NEXT_PUBLIC_API_URL (direct backend URL) > proxy via /api/ (uses BACKEND_URL set by next.config)
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
 export type GraphNode = { id: string; x: number; y: number };
