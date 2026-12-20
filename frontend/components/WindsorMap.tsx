@@ -475,7 +475,7 @@ export default function WindsorMap() {
                 {routeResult && algorithmComparison && compareAlgorithms && (
                   <div className="route-results">
                     <p className="muted" style={{ fontSize: '0.85em', marginBottom: '0.75rem' }}>
-                      <strong>For project purposes:</strong> Algorithm efficiency comparison on {objective} path. <strong>Nodes examined</strong> shows search efficiency: fewer nodes = faster/smarter search.
+                      <strong>For project purposes:</strong> Both algorithms find the same optimal path using different strategies. Dijkstra explores uniformly; A* uses a heuristic (straight-line distance) to guide search toward the goal.
                     </p>
 
                     <div style={{ marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
@@ -523,7 +523,7 @@ export default function WindsorMap() {
                           🚀 <strong>A* is {((algorithmComparison.dijkstra.metrics.nodes_examined / algorithmComparison.astar.metrics.nodes_examined) * 100 - 100).toFixed(0)}% more efficient</strong>
                           <br />
                           <span style={{ fontSize: '0.85em', color: '#666' }}>
-                            A* examined {algorithmComparison.astar.metrics.nodes_examined} nodes vs Dijkstra's {algorithmComparison.dijkstra.metrics.nodes_examined}
+                            A* examined {algorithmComparison.astar.metrics.nodes_examined} nodes vs Dijkstra's {algorithmComparison.dijkstra.metrics.nodes_examined} (pruned {(100 - (algorithmComparison.astar.metrics.nodes_examined / algorithmComparison.dijkstra.metrics.nodes_examined) * 100).toFixed(0)}% of search space)
                           </span>
                         </p>
                       </div>
