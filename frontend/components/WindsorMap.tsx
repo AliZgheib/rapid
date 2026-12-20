@@ -406,13 +406,6 @@ export default function WindsorMap() {
                 {!compareAlgorithms && (
                   <>
                     <label className="check">
-                      Algorithm
-                      <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as "astar" | "dijkstra")}>
-                        <option value="astar">A*</option>
-                        <option value="dijkstra">Dijkstra</option>
-                      </select>
-                    </label>
-                    <label className="check">
                       Objective
                       <select value={objective} onChange={(e) => setObjective(e.target.value as "shortest" | "safest")}>
                         <option value="safest">Safest</option>
@@ -431,7 +424,7 @@ export default function WindsorMap() {
                   </label>
                 )}
                 <label className="check">
-                  Risk weight: {riskWeight.toFixed(1)}
+                  Risk weight: {riskWeight.toFixed(1)} {riskWeight === 0 ? "(Shortest path)" : riskWeight === 5 ? "(Lowest tolerance)" : "(High to low tolerance)"}
                   <input
                     type="range"
                     min="0"
