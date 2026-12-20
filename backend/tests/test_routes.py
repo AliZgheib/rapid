@@ -38,6 +38,16 @@ class RouteEndpointTests(unittest.TestCase):
                 self.assertEqual(result["path"][0], start)
                 self.assertEqual(result["path"][-1], goal)
 
+    def test_windsor_route_rejects_negative_risk_weight(self) -> None:
+        graph = load_graph()
+        start = min(graph.nodes)
+        neighbors = graph.adjacency.get(start, [])
+        if not neighbors:
+            self.skipTest("Selected Windsor start has no outgoing streets")
+
+        with self.assertRaises(HTTPException):
+            windsor_route(start, neighbors[0].to, "safest", "astar", -1.0)
+
     def test_windsor_route_rejects_unknown_intersection(self) -> None:
         with self.assertRaises(HTTPException):
             windsor_route(-1, -1)

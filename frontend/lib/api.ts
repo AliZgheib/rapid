@@ -69,7 +69,11 @@ export const getRoute = (algorithm: Algorithm, objective: Objective) =>
 
 // [lat1, lon1, lat2, lon2, risk, street name]
 export type WindsorStreet = [number, number, number, number, number, string | null];
-export type WindsorGraph = { bounds: [[number, number], [number, number]]; streets: WindsorStreet[] };
+export type WindsorGraph = {
+  bounds: [[number, number], [number, number]];
+  nodes: Record<string, [number, number]>;
+  streets: WindsorStreet[];
+};
 
 // [lat, lon, index into `categories`, "YYYY-MM"]
 export type WindsorIncident = [number, number, number, string];
@@ -81,3 +85,29 @@ export const getWindsorGraph = () => getJson<WindsorGraph>("/api/windsor/graph")
 export const getWindsorIncidents = () => getJson<WindsorIncidents>("/api/windsor/incidents");
 export const getNearestNode = (lat: number, lon: number) =>
   getJson<NearestNode>(`/api/windsor/nearest?lat=${lat}&lon=${lon}`);
+
+export type WindsorRouteRun = {
+  algorithm: Algorithm;
+  objective: Objective;
+  risk_weight: number;
+  start: number;
+  goal: number;
+  visited: number[];
+  path: number[];
+  metrics: {
+    nodes_examined: number;
+    route_length: number;
+    route_risk: number;
+    run_time_ms: number | null;
+  };
+};
+
+export const getWindsorRoute = (
+  start: number,
+  goal: number,
+  algorithm: Algorithm,
+  objective: Objective,
+  riskWeight: number,
+) => getJson<WindsorRouteRun>(
+  `/api/windsor/route?start=${start}&goal=${goal}&algorithm=${algorithm}&objective=${objective}&risk_weight=${riskWeight}`,
+);

@@ -30,6 +30,7 @@ def dijkstra_windsor(
     goal: int,
     objective: Objective = "safest",
     graph: Graph | None = None,
+    risk_weight: float = 1.0,
 ) -> SearchResult:
     """Find an optimal route on the directed real Windsor street graph."""
     graph = graph or load_graph()
@@ -46,4 +47,5 @@ def dijkstra_windsor(
         streets,
         heuristic=lambda _node: 0.0,
         directed=True,
+        risk_weight=risk_weight,
     )

@@ -28,10 +28,15 @@ class SearchResult(TypedDict):
     metrics: RouteMetrics
 
 
-def edge_cost(length: float, risk: float, objective: Objective) -> float:
+def edge_cost(
+    length: float,
+    risk: float,
+    objective: Objective,
+    risk_weight: float = RISK_WEIGHT,
+) -> float:
     if objective == "shortest":
         return length
-    return length * (1 + RISK_WEIGHT * risk)
+    return length * (1 + risk_weight * risk)
 
 
 def best_first_search(
@@ -43,12 +48,15 @@ def best_first_search(
     heuristic: Callable[[Hashable], float],
     *,
     directed: bool = False,
+    risk_weight: float = RISK_WEIGHT,
 ) -> SearchResult:
     """Run a best-first search using the supplied admissible heuristic."""
     if start not in nodes or goal not in nodes:
         raise ValueError(f"Unknown start or goal: {start!r}, {goal!r}")
     if objective not in ("shortest", "safest"):
         raise ValueError(f"Unsupported objective: {objective!r}")
+    if risk_weight < 0:
+        raise ValueError("Risk weight must be non-negative")
 
     adjacency: dict[Hashable, list[tuple[Hashable, float, float]]] = {
         node: [] for node in nodes
@@ -114,7 +122,9 @@ def best_first_search(
             }
 
         for neighbor, length, risk in adjacency[current]:
-            candidate_cost = queued_cost + edge_cost(length, risk, objective)
+            candidate_cost = queued_cost + edge_cost(
+                length, risk, objective, risk_weight
+            )
             if candidate_cost >= best_cost.get(neighbor, math.inf):
                 continue
             best_cost[neighbor] = candidate_cost

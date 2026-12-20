@@ -37,11 +37,13 @@ Create a file in `app/algorithms/`. Put the search in one function and keep the 
 ### Route costs and search
 
 Both algorithms use `length` as the shortest-objective edge cost and
-`length * (1 + λ * risk)` as the safest-objective edge cost, with `λ = 1.0` and street
-risk normalized to `[0, 1]`.
+`length * (1 + lambda * risk)` as the safest-objective edge cost. The risk weight
+defaults to `1.0`, must be non-negative, and is configurable through search functions
+and the Windsor `/api/windsor/route` endpoint. Street risk is normalized to `[0, 1]`.
 Average route risk is reported as a metric and is not the quantity being minimized. Dijkstra
-uses accumulated cost as its priority; A* adds straight-line distance as an admissible
-heuristic. Both algorithms compute results on the mock graph.
+uses accumulated cost as its priority; A* adds Haversine straight-line distance as an
+admissible heuristic on the Windsor graph. Windsor routes support `algorithm=astar` or
+`algorithm=dijkstra`, `objective=shortest` or `objective=safest`, and `risk_weight >= 0`.
 
 ## Try your change
 
@@ -54,6 +56,12 @@ From the `backend` folder, the server reloads by itself when you save a file:
 ```
 
 Open http://localhost:8000/docs to try the endpoints in the browser.
+
+Compare A* and Dijkstra on selected Windsor intersections from the `backend` folder with:
+
+```
+python scripts/compare_routes.py --start 123 --goal 456 --risk-weight 1.0
+```
 
 Run the backend unit tests from the `backend` folder with:
 

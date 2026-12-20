@@ -68,6 +68,7 @@ def windsor_graph() -> dict:
     lons = [lon for _, lon in graph.nodes.values()]
     return {
         "bounds": [[min(lats), min(lons)], [max(lats), max(lons)]],
+        "nodes": {node: [lat, lon] for node, (lat, lon) in graph.nodes.items()},
         "streets": _streets(),
     }
 
@@ -91,20 +92,24 @@ def windsor_route(
     goal: int,
     objective: Literal["shortest", "safest"] = "safest",
     algorithm: Literal["astar", "dijkstra"] = "astar",
+    risk_weight: float = 1.0,
 ) -> dict:
     """Run A* between two Windsor intersections."""
     graph = load_graph()
     if start not in graph.nodes or goal not in graph.nodes:
         raise HTTPException(status_code=404, detail="Unknown Windsor intersection")
+    if risk_weight < 0:
+        raise HTTPException(status_code=422, detail="Risk weight must be non-negative")
 
     result = (
-        dijkstra_windsor(start, goal, objective, graph)
+        dijkstra_windsor(start, goal, objective, graph, risk_weight)
         if algorithm == "dijkstra"
-        else a_star_windsor(start, goal, objective, graph)
+        else a_star_windsor(start, goal, objective, graph, risk_weight)
     )
     return {
         "algorithm": algorithm,
         "objective": objective,
+        "risk_weight": risk_weight,
         "start": start,
         "goal": goal,
         "visited": result["visited"],

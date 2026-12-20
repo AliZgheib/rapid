@@ -46,6 +46,7 @@ def a_star_windsor(
     goal: int,
     objective: Objective = "safest",
     graph: Graph | None = None,
+    risk_weight: float = 1.0,
 ) -> SearchResult:
     """Find an optimal route on the directed real Windsor street graph."""
     graph = graph or load_graph()
@@ -62,4 +63,5 @@ def a_star_windsor(
         streets,
         heuristic=windsor_geographic_heuristic(graph, goal, objective),
         directed=True,
+        risk_weight=risk_weight,
     )

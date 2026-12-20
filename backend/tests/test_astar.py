@@ -65,6 +65,28 @@ class AStarTests(unittest.TestCase):
                 streets=[("start", "middle", 0.1)],
             )
 
+    def test_windsor_risk_weight_changes_safest_route(self) -> None:
+        graph = Graph(
+            nodes={
+                1: (42.3000, -83.0300),
+                2: (42.3010, -83.0300),
+                3: (42.3020, -83.0300),
+            },
+            adjacency={
+                1: [
+                    Street(to=2, length=100.0, risk=0.0),
+                    Street(to=3, length=150.0, risk=0.9),
+                ],
+                2: [Street(to=3, length=100.0, risk=0.0)],
+            },
+        )
+
+        low_weight = a_star_windsor(1, 3, "safest", graph, 0.0)
+        high_weight = a_star_windsor(1, 3, "safest", graph, 10.0)
+
+        self.assertEqual(low_weight["path"], [1, 3])
+        self.assertEqual(high_weight["path"], [1, 2, 3])
+
     def test_windsor_geographic_heuristic_is_admissible(self) -> None:
         graph = Graph(
             nodes={

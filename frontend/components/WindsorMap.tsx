@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import {
   getNearestNode,
+  getWindsorRoute,
   getWindsorGraph,
   getWindsorIncidents,
   type NearestNode,
@@ -53,6 +54,7 @@ export default function WindsorMap() {
   const mapRef = useRef<Leaflet.Map | null>(null);
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const incidentLayer = useRef<Leaflet.LayerGroup | null>(null);
+  const routeLayer = useRef<Leaflet.LayerGroup | null>(null);
   const streetLayer = useRef<Leaflet.LayerGroup | null>(null);
   const pickLayer = useRef<Leaflet.LayerGroup | null>(null);
   const picksRef = useRef<Pick[]>([]);
@@ -65,6 +67,10 @@ export default function WindsorMap() {
   const [showStreets, setShowStreets] = useState(true);
   const [enabled, setEnabled] = useState<Set<string>>(new Set(ON_BY_DEFAULT));
   const [picks, setPicks] = useState<Pick[]>([]);
+  const [algorithm, setAlgorithm] = useState<"astar" | "dijkstra">("astar");
+  const [objective, setObjective] = useState<"shortest" | "safest">("safest");
+  const [riskWeight, setRiskWeight] = useState(1);
+  const [routeError, setRouteError] = useState(false);
 
   // Load the data.
   useEffect(() => {
@@ -88,6 +94,7 @@ export default function WindsorMap() {
       streetLayer.current = L.layerGroup().addTo(map);
       incidentLayer.current = L.layerGroup().addTo(map);
       pickLayer.current = L.layerGroup().addTo(map);
+      routeLayer.current = L.layerGroup().addTo(map);
 
       map.on("mouseout", () => map.scrollWheelZoom.disable());
       map.on("click", async (e: Leaflet.LeafletMouseEvent) => {
@@ -182,6 +189,43 @@ export default function WindsorMap() {
     return out;
   }, [incidents]);
 
+  useEffect(() => {
+    const L = leafletRef.current;
+    const layer = routeLayer.current;
+    if (!ready || !L || !layer || !graph) return;
+
+    layer.clearLayers();
+    setRouteError(false);
+    if (picks.length !== 2) return;
+
+    getWindsorRoute(
+      picks[0].node.node,
+      picks[1].node.node,
+      algorithm,
+      objective,
+      riskWeight,
+    ).then((route) => {
+      if (!route) {
+        setRouteError(true);
+        return;
+      }
+
+      const coordinates = route.path
+        .map((nodeId) => graph.nodes[String(nodeId)])
+        .filter((coordinate): coordinate is [number, number] => Boolean(coordinate));
+
+      if (coordinates.length === route.path.length) {
+        L.polyline(coordinates, {
+          color: "#111827",
+          weight: 5,
+          opacity: 0.9,
+        }).addTo(layer);
+      } else {
+        setRouteError(true);
+      }
+    });
+  }, [ready, graph, picks, algorithm, objective, riskWeight]);
+
   function toggle(id: string) {
     setEnabled((prev) => {
       const next = new Set(prev);
@@ -248,6 +292,36 @@ export default function WindsorMap() {
                 After a click, the mouse wheel zooms the map.
                 {picks.length >= 2 && " Click again to restart."}
               </p>
+              <div className="toggle">
+                <span className="toggle-label">Routing</span>
+                <label className="check">
+                  Algorithm
+                  <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as "astar" | "dijkstra")}>
+                    <option value="astar">A*</option>
+                    <option value="dijkstra">Dijkstra</option>
+                  </select>
+                </label>
+                <label className="check">
+                  Objective
+                  <select value={objective} onChange={(e) => setObjective(e.target.value as "shortest" | "safest")}>
+                    <option value="safest">Safest</option>
+                    <option value="shortest">Shortest</option>
+                  </select>
+                </label>
+                <label className="check">
+                  Risk weight: {riskWeight.toFixed(1)}
+                  <input
+                    type="range"
+                    min="0"
+                    max="5"
+                    step="0.5"
+                    value={riskWeight}
+                    onChange={(e) => setRiskWeight(Number(e.target.value))}
+                  />
+                </label>
+                {routeError && <p className="muted">No route could be found.</p>}
+              </div>
+
               {picks.length > 0 && (
                 <button
                   type="button"
