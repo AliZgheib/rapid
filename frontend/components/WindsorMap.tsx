@@ -265,8 +265,8 @@ export default function WindsorMap() {
 
     const path = routeResult.path.slice(0, animationFrame);
     const coordinates = path
-      .map((nodeId) => graph.nodes[String(nodeId)])
-      .filter((coordinate): coordinate is [number, number] => Boolean(coordinate));
+      .map((nodeId: number) => graph.nodes[String(nodeId)])
+      .filter((coordinate: any): coordinate is [number, number] => Boolean(coordinate));
 
     if (coordinates.length < 1) return;
 
