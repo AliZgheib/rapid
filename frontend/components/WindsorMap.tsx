@@ -74,7 +74,10 @@ export default function WindsorMap() {
   const [routeError, setRouteError] = useState(false);
   const [routeResult, setRouteResult] = useState<any>(null);
   const [routeComparison, setRouteComparison] = useState<any>(null);
+  const [animationFrame, setAnimationFrame] = useState(0);
+  const [isAnimating, setIsAnimating] = useState(false);
   const routeRequest = useRef(0);
+  const animationFrameRef = useRef(0);
 
   // Load the data.
   useEffect(() => {
@@ -209,6 +212,8 @@ export default function WindsorMap() {
     setRouteError(false);
     setRouteResult(null);
     setRouteComparison(null);
+    setAnimationFrame(0);
+    setIsAnimating(false);
     const requestId = ++routeRequest.current;
     if (picks.length !== 2) return;
 
@@ -227,22 +232,60 @@ export default function WindsorMap() {
 
       setRouteResult(route);
       setRouteComparison({ shortest, safest });
-
-      const coordinates = route.path
-        .map((nodeId) => graph.nodes[String(nodeId)])
-        .filter((coordinate): coordinate is [number, number] => Boolean(coordinate));
-
-      if (coordinates.length === route.path.length) {
-        L.polyline(coordinates, {
-          color: "#111827",
-          weight: 5,
-          opacity: 0.9,
-        }).addTo(layer);
-      } else {
-        setRouteError(true);
-      }
+      setIsAnimating(true);
+      animationFrameRef.current = 0;
     });
   }, [ready, graph, picks, algorithm, objective, riskWeight]);
+
+  // Animation loop for drawing route step-by-step
+  useEffect(() => {
+    if (!isAnimating || !routeResult || !graph || !leafletRef.current) return;
+    
+    const timer = setInterval(() => {
+      animationFrameRef.current += 1;
+      setAnimationFrame(animationFrameRef.current);
+      
+      if (animationFrameRef.current >= routeResult.path.length) {
+        setIsAnimating(false);
+      }
+    }, 150);
+    
+    return () => clearInterval(timer);
+  }, [isAnimating, routeResult, graph]);
+
+  // Draw the animated path with risk-based coloring
+  useEffect(() => {
+    const L = leafletRef.current;
+    const layer = routeLayer.current;
+    if (!ready || !L || !layer || !graph || !routeResult || animationFrame === 0) return;
+
+    layer.clearLayers();
+    const { riskColor } = require("@/lib/mapStyle");
+    const palette = paletteFor();
+
+    const path = routeResult.path.slice(0, animationFrame);
+    const coordinates = path
+      .map((nodeId) => graph.nodes[String(nodeId)])
+      .filter((coordinate): coordinate is [number, number] => Boolean(coordinate));
+
+    if (coordinates.length < 1) return;
+
+    // Get risk level for coloring the entire route
+    const routeRiskNorm = Math.min(routeResult.metrics.route_risk, 1);
+    const lineColor = routeRiskNorm < 0.33 ? palette.safe 
+                    : routeRiskNorm < 0.66 ? riskColor(palette, 0.5) 
+                    : riskColor(palette, 1);
+
+    // Draw individual segments
+    for (let i = 0; i < coordinates.length - 1; i++) {
+      const seg = coordinates.slice(i, i + 2);
+      L.polyline(seg, {
+        color: lineColor,
+        weight: 5,
+        opacity: 0.9,
+      }).addTo(layer);
+    }
+  }, [animationFrame, routeResult, graph, ready]);
 
   function toggle(id: string) {
     setEnabled((prev) => {
@@ -366,6 +409,20 @@ export default function WindsorMap() {
                       <dt>Nodes examined</dt>
                       <dd>{routeResult.metrics.nodes_examined}</dd>
                     </dl>
+
+                    <button
+                      type="button"
+                      className="ghost"
+                      style={{ marginTop: '0.5rem', fontSize: '0.9em' }}
+                      disabled={isAnimating}
+                      onClick={() => {
+                        animationFrameRef.current = 0;
+                        setAnimationFrame(0);
+                        setIsAnimating(true);
+                      }}
+                    >
+                      {isAnimating ? 'Drawing...' : '↻ Replay animation'}
+                    </button>
                   </div>
                 )}
               </div>
@@ -379,6 +436,8 @@ export default function WindsorMap() {
                     setPicks([]);
                     setRouteResult(null);
                     setRouteComparison(null);
+                    setAnimationFrame(0);
+                    setIsAnimating(false);
                   }}
                 >
                   Clear
