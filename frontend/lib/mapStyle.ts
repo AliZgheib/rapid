@@ -11,7 +11,7 @@ export type Palette = {
 };
 
 export const PALETTES: Record<string, Palette> = {
-  a: { name: "Blue and green", safe: "#d3d9e1", riskFrom: "#f2a3a3", riskTo: "#9b1111", shortest: "#2f5d80", safest: "#3b7a57" },
+  a: { name: "Blue and green", safe: "#2ecc71", riskFrom: "#f2a3a3", riskTo: "#9b1111", shortest: "#2f5d80", safest: "#3b7a57" },
 };
 
 export function paletteFor(key?: string): Palette {
