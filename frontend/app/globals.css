@@ -822,7 +822,8 @@ body:has(.screen) {
 
 .screen {
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .stage-wrap.screen {
@@ -1000,6 +1001,33 @@ body:has(.screen) {
   width: 90px;
   height: 8px;
   border-radius: 999px;
+}
+
+.route-results {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--tint-blue);
+  border-radius: 0.375rem;
+  border-left: 3px solid var(--accent);
+}
+
+.route-results .metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.route-results dt {
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.route-results dd {
+  color: var(--accent);
+  font-weight: 600;
+  text-align: right;
 }
 
 @media (max-height: 700px) {

@@ -72,6 +72,8 @@ export default function WindsorMap() {
   const [objective, setObjective] = useState<"shortest" | "safest">("safest");
   const [riskWeight, setRiskWeight] = useState(1);
   const [routeError, setRouteError] = useState(false);
+  const [routeResult, setRouteResult] = useState<any>(null);
+  const [routeComparison, setRouteComparison] = useState<any>(null);
   const routeRequest = useRef(0);
 
   // Load the data.
@@ -205,21 +207,26 @@ export default function WindsorMap() {
 
     layer.clearLayers();
     setRouteError(false);
+    setRouteResult(null);
+    setRouteComparison(null);
     const requestId = ++routeRequest.current;
     if (picks.length !== 2) return;
 
-    getWindsorRoute(
-      picks[0].node.node,
-      picks[1].node.node,
-      algorithm,
-      objective,
-      riskWeight,
-    ).then((route) => {
+    // Fetch both shortest and safest for comparison
+    Promise.all([
+      getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "shortest", riskWeight),
+      getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "safest", riskWeight),
+    ]).then(([shortest, safest]) => {
       if (requestId !== routeRequest.current) return;
-      if (!route) {
+      
+      const route = objective === "shortest" ? shortest : safest;
+      if (!route || !shortest || !safest) {
         setRouteError(true);
         return;
       }
+
+      setRouteResult(route);
+      setRouteComparison({ shortest, safest });
 
       const coordinates = route.path
         .map((nodeId) => graph.nodes[String(nodeId)])
@@ -277,7 +284,7 @@ export default function WindsorMap() {
                   <span>
                     {picks.length > 0 ? (
                       <>
-                        <strong>Start set.</strong> {picks[0].node.distance_m} m from your click
+                        <strong>Start set.</strong>
                       </>
                     ) : (
                       <strong>Click the map to choose a start</strong>
@@ -289,7 +296,7 @@ export default function WindsorMap() {
                   <span>
                     {picks.length >= 2 ? (
                       <>
-                        <strong>Goal set.</strong> {picks[1].node.distance_m} m from your click
+                        <strong>Goal set.</strong>
                       </>
                     ) : picks.length === 1 ? (
                       <strong>Now click the map to choose a goal</strong>
@@ -331,6 +338,36 @@ export default function WindsorMap() {
                   />
                 </label>
                 {routeError && <p className="muted">No route could be found.</p>}
+                
+                {routeResult && routeComparison && (
+                  <div className="route-results">
+                    <p className="muted" style={{ fontSize: '0.85em', marginBottom: '0.75rem' }}>
+                      <strong>For project purposes:</strong> These metrics compare search algorithms on the safety vs. distance tradeoff using Dijkstra (uniform-cost) and A* on a street map scored by police-reported incidents.
+                    </p>
+
+                    {routeComparison.shortest && routeComparison.safest && (
+                      <div className="tradeoff-statement" style={{ marginBottom: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
+                        <p style={{ fontSize: '0.9em', color: 'var(--accent)', fontWeight: 500, margin: 0 }}>
+                          The safest route is <strong>{((routeComparison.safest.metrics.route_length / routeComparison.shortest.metrics.route_length - 1) * 100).toFixed(0)}% longer</strong> but <strong>{((1 - routeComparison.safest.metrics.route_risk / routeComparison.shortest.metrics.route_risk) * 100).toFixed(0)}% safer</strong> than the shortest.
+                        </p>
+                      </div>
+                    )}
+                    
+                    <dl className="metrics">
+                      <dt>Distance</dt>
+                      <dd>{routeResult.metrics.route_length.toFixed(0)} m</dd>
+                      
+                      <dt>Risk score</dt>
+                      <dd>{routeResult.metrics.route_risk.toFixed(3)} (0–1)</dd>
+                      
+                      <dt>Algorithm time</dt>
+                      <dd>{routeResult.metrics.run_time_ms.toFixed(2)} ms</dd>
+                      
+                      <dt>Nodes examined</dt>
+                      <dd>{routeResult.metrics.nodes_examined}</dd>
+                    </dl>
+                  </div>
+                )}
               </div>
 
               {picks.length > 0 && (
@@ -340,6 +377,8 @@ export default function WindsorMap() {
                   onClick={() => {
                     picksRef.current = [];
                     setPicks([]);
+                    setRouteResult(null);
+                    setRouteComparison(null);
                   }}
                 >
                   Clear
