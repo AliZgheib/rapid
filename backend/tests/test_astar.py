@@ -1,7 +1,8 @@
 import math
 import unittest
 
-from app.algorithms.astar import a_star
+from app.algorithms.astar import a_star, a_star_windsor
+from app.graph.windsor_graph import Graph, Street
 from app.algorithms.search import RISK_WEIGHT
 
 
@@ -59,6 +60,21 @@ class AStarTests(unittest.TestCase):
                 nodes=self.nodes,
                 streets=[("start", "middle", 0.1)],
             )
+
+    def test_windsor_graph_uses_directed_stored_lengths(self) -> None:
+        graph = Graph(
+            nodes={1: (42.3000, -83.0300), 2: (42.3010, -83.0300), 3: (42.3020, -83.0300)},
+            adjacency={
+                1: [Street(to=2, length=120.0, risk=0.2)],
+                2: [Street(to=3, length=130.0, risk=0.1)],
+            },
+        )
+
+        result = a_star_windsor(1, 3, "shortest", graph)
+
+        self.assertEqual(result["path"], [1, 2, 3])
+        self.assertEqual(result["cost"], 250.0)
+        self.assertEqual(result["metrics"]["route_length"], 250.0)
 
     def test_cost_matches_exhaustive_search_for_both_objectives(self) -> None:
         nodes = {

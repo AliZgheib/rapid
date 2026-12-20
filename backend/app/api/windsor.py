@@ -7,8 +7,11 @@ import csv
 import json
 from functools import lru_cache
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 
+from app.algorithms.astar import a_star_windsor
 from app.graph.windsor_graph import DATA, load_graph
 
 router = APIRouter(prefix="/windsor")
@@ -79,6 +82,29 @@ def windsor_incidents() -> dict:
             detail="windsor_incidents.csv is missing. Run scripts/pull_incident_data.py first.",
         )
     return {"categories": categories, "incidents": rows}
+
+
+@router.get("/route")
+def windsor_route(
+    start: int,
+    goal: int,
+    objective: Literal["shortest", "safest"] = "safest",
+) -> dict:
+    """Run A* between two Windsor intersections."""
+    graph = load_graph()
+    if start not in graph.nodes or goal not in graph.nodes:
+        raise HTTPException(status_code=404, detail="Unknown Windsor intersection")
+
+    result = a_star_windsor(start, goal, objective, graph)
+    return {
+        "algorithm": "astar",
+        "objective": objective,
+        "start": start,
+        "goal": goal,
+        "visited": result["visited"],
+        "path": result["path"],
+        "metrics": result["metrics"],
+    }
 
 
 @router.get("/nearest")

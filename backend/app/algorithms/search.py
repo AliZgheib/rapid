@@ -2,7 +2,7 @@
 
 import heapq
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from itertools import count
 from time import perf_counter
 from typing import Literal, TypedDict
@@ -19,8 +19,8 @@ class RouteMetrics(TypedDict):
 
 
 class SearchResult(TypedDict):
-    visited: list[str]
-    path: list[str]
+    visited: list[Hashable]
+    path: list[Hashable]
     cost: float
     metrics: RouteMetrics
 
@@ -32,12 +32,17 @@ def edge_cost(length: float, risk: float, objective: Objective) -> float:
 
 
 def best_first_search(
-    start: str,
-    goal: str,
+    start: Hashable,
+    goal: Hashable,
     objective: Objective,
-    nodes: Mapping[str, tuple[float, float]],
-    streets: Sequence[tuple[str, str, float]],
-    heuristic: Callable[[str], float],
+    nodes: Mapping[Hashable, tuple[float, float]],
+    streets: Sequence[
+        tuple[Hashable, Hashable, float]
+        | tuple[Hashable, Hashable, float, float]
+    ],
+    heuristic: Callable[[Hashable], float],
+    *,
+    directed: bool = False,
 ) -> SearchResult:
     """Run a best-first search using the supplied admissible heuristic."""
     if start not in nodes or goal not in nodes:
@@ -45,28 +50,34 @@ def best_first_search(
     if objective not in ("shortest", "safest"):
         raise ValueError(f"Unsupported objective: {objective!r}")
 
-    adjacency: dict[str, list[tuple[str, float, float]]] = {
+    adjacency: dict[Hashable, list[tuple[Hashable, float, float]]] = {
         node: [] for node in nodes
     }
-    edge_data: dict[tuple[str, str], tuple[float, float]] = {}
-    for first, second, risk in streets:
+    edge_data: dict[tuple[Hashable, Hashable], tuple[float, float]] = {}
+    for street in streets:
+        first, second = street[0], street[1]
+        if len(street) == 4:
+            length, risk = street[2], street[3]
+        else:
+            length = math.dist(nodes[first], nodes[second])
+            risk = street[2]
         if first not in nodes or second not in nodes:
             raise ValueError(f"Street references an unknown node: {first!r}, {second!r}")
         if not 0 <= risk <= 1:
             raise ValueError(f"Street risk must be normalized to [0, 1]: {risk!r}")
 
-        length = math.dist(nodes[first], nodes[second])
         adjacency[first].append((second, length, risk))
-        adjacency[second].append((first, length, risk))
         edge_data[(first, second)] = (length, risk)
-        edge_data[(second, first)] = (length, risk)
+        if not directed:
+            adjacency[second].append((first, length, risk))
+            edge_data[(second, first)] = (length, risk)
 
     started_at = perf_counter()
     sequence = count()
     frontier = [(heuristic(start), next(sequence), 0.0, start)]
     best_cost = {start: 0.0}
-    parents: dict[str, str] = {}
-    visited: list[str] = []
+    parents: dict[Hashable, Hashable] = {}
+    visited: list[Hashable] = []
 
     while frontier:
         _, _, queued_cost, current = heapq.heappop(frontier)
