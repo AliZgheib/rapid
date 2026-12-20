@@ -294,17 +294,32 @@ export default function WindsorMap() {
 
     if (coordinates.length < 1) return;
 
-    // Get risk level for coloring the entire route
-    const routeRiskNorm = Math.min(routeResult.metrics.route_risk, 1);
-    const lineColor = routeRiskNorm < 0.33 ? palette.safe 
-                    : routeRiskNorm < 0.66 ? riskColor(palette, 0.5) 
-                    : riskColor(palette, 1);
+    // Build a lookup for street risks: "fromNodeId,toNodeId" -> risk
+    const streetRisks = new Map<string, number>();
+    for (const [lat1, lon1, lat2, lon2, risk] of graph.streets) {
+      // Find the nodes for these coordinates
+      for (let i = 0; i < path.length - 1; i++) {
+        const n1 = path[i];
+        const n2 = path[i + 1];
+        const [lat_n1, lon_n1] = graph.nodes[String(n1)] || [0, 0];
+        const [lat_n2, lon_n2] = graph.nodes[String(n2)] || [0, 0];
+        // Check if this street matches this edge (within small tolerance for floating point)
+        if (Math.abs(lat1 - lat_n1) < 0.0001 && Math.abs(lon1 - lon_n1) < 0.0001 &&
+            Math.abs(lat2 - lat_n2) < 0.0001 && Math.abs(lon2 - lon_n2) < 0.0001) {
+          streetRisks.set(`${n1},${n2}`, risk);
+        }
+      }
+    }
 
-    // Draw individual segments
+    // Draw individual segments with per-segment coloring
     for (let i = 0; i < coordinates.length - 1; i++) {
       const seg = coordinates.slice(i, i + 2);
+      const nodeKey = `${path[i]},${path[i + 1]}`;
+      const segmentRisk = streetRisks.get(nodeKey) ?? 0;
+      const segmentColor = riskColor(palette, segmentRisk);
+      
       L.polyline(seg, {
-        color: lineColor,
+        color: segmentColor,
         weight: 5,
         opacity: 0.9,
       }).addTo(layer);
