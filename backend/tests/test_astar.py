@@ -114,6 +114,15 @@ class AStarTests(unittest.TestCase):
                     edge_cost + heuristic(street.to),
                 )
 
+    def test_windsor_graph_rejects_reverse_one_way_traversal(self) -> None:
+        graph = Graph(
+            nodes={1: (42.3000, -83.0300), 2: (42.3010, -83.0300)},
+            adjacency={1: [Street(to=2, length=120.0, risk=0.2)]},
+        )
+
+        with self.assertRaisesRegex(ValueError, "No route found"):
+            a_star_windsor(2, 1, "shortest", graph)
+
     def test_windsor_graph_uses_directed_stored_lengths(self) -> None:
         graph = Graph(
             nodes={1: (42.3000, -83.0300), 2: (42.3010, -83.0300), 3: (42.3020, -83.0300)},

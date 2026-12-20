@@ -9,6 +9,9 @@ from typing import Literal, TypedDict
 
 Objective = Literal["shortest", "safest"]
 RISK_WEIGHT = 1.0
+MockEdge = tuple[Hashable, Hashable, float]
+StoredEdge = tuple[Hashable, Hashable, float, float]
+StreetEdge = MockEdge | StoredEdge
 
 
 class RouteMetrics(TypedDict):
@@ -36,10 +39,7 @@ def best_first_search(
     goal: Hashable,
     objective: Objective,
     nodes: Mapping[Hashable, tuple[float, float]],
-    streets: Sequence[
-        tuple[Hashable, Hashable, float]
-        | tuple[Hashable, Hashable, float, float]
-    ],
+    streets: Sequence[StreetEdge],
     heuristic: Callable[[Hashable], float],
     *,
     directed: bool = False,
@@ -56,13 +56,15 @@ def best_first_search(
     edge_data: dict[tuple[Hashable, Hashable], tuple[float, float]] = {}
     for street in streets:
         first, second = street[0], street[1]
+        if first not in nodes or second not in nodes:
+            raise ValueError(f"Street references an unknown node: {first!r}, {second!r}")
         if len(street) == 4:
             length, risk = street[2], street[3]
         else:
             length = math.dist(nodes[first], nodes[second])
             risk = street[2]
-        if first not in nodes or second not in nodes:
-            raise ValueError(f"Street references an unknown node: {first!r}, {second!r}")
+        if length < 0:
+            raise ValueError("Street length must be non-negative")
         if not 0 <= risk <= 1:
             raise ValueError(f"Street risk must be normalized to [0, 1]: {risk!r}")
 
