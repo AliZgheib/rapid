@@ -271,6 +271,9 @@ a {
   width: 100%;
   height: auto;
   display: block;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .legend {
@@ -293,6 +296,10 @@ a {
   width: 22px;
   height: 4px;
   border-radius: 2px;
+}
+
+.swatch.route {
+  height: 7px;
 }
 
 .dot.visited {

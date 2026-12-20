@@ -92,7 +92,11 @@ export default function RouteMap({ graph, run, frame, compare, compareFrame, hig
     <svg
       viewBox={`${minX} ${minY} ${width} ${height}`}
       role="img"
-      aria-label="Street map with the route"
+      aria-label={
+        run
+          ? `${run.objective} route on a street-risk map`
+          : "Street-risk map with A as the start and B as the destination"
+      }
       className="route-map"
     >
       <defs>

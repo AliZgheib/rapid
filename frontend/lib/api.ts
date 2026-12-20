@@ -1,6 +1,6 @@
 // One place for talking to the back end. Add a function here for each new endpoint.
 // A trailing slash on the address is removed, so ".../" and "..." both work.
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
 export type GraphNode = { id: string; x: number; y: number };
 export type Street = { from: string; to: string; length: number; risk: number };

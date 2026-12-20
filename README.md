@@ -70,7 +70,9 @@ npm ci                          # first time only (installs the exact locked ver
 npm run dev
 ```
 
-Open http://localhost:3000. The page shows whether it can reach the back end. You can also open http://localhost:8000/api/health, which should return `{"status":"ok"}`.
+Open http://localhost:3000. In development, the front end proxies `/api/*` requests to the back end, so this also works when opening the front end through a forwarded development URL. By default, the development proxy targets `http://127.0.0.1:8000`; set `BACKEND_URL` before starting Next.js if the backend is listening elsewhere.
+
+For a production deployment, configure `BACKEND_URL` to the reachable backend origin in the hosting provider (for example, Vercel). The local default is never used in production. If no backend URL is configured, the frontend can still build, but its API proxy is disabled and route data will not load. You can check a local backend directly at http://localhost:8000/api/health, which should return `{"status":"ok"}` (the API root `/` is not a page and returns 404).
 
 ## API
 
@@ -86,7 +88,7 @@ Open http://localhost:8000/docs for the live list.
 
 ## Home page animation and the Windsor map
 
-- The Home page animates the shortest and the safest route on a small **example map** (A* behind the scenes). The map is in `backend/app/graph/mock_graph.py` and the searches are in `backend/app/algorithms/mock_runs.py`. They are an illustration only, not the project's algorithms, and no run time is measured.
+- The Home page animates the shortest and the safest route on a small **example map** (A* behind the scenes). The map is in `backend/app/graph/mock_graph.py` and the routes are computed by the real Dijkstra and A* in `backend/app/algorithms/` (`dijkstra.py`, `astar.py`, `search.py`). The example map is small and made up, so it is an illustration, not the Windsor data.
 - The `/map` page shows the **real Windsor map**: streets from OpenStreetMap, coloured by a risk score built from Windsor Police incidents, with the incidents as dots. Click the map to choose a start and a goal. Routes are not drawn there until Dijkstra and A* run on this map.
 
 ### Data for the Windsor map

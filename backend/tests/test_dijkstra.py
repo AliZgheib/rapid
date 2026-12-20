@@ -1,0 +1,51 @@
+import unittest
+import math
+
+from app.algorithms.astar import a_star
+from app.algorithms.dijkstra import dijkstra
+from app.graph.mock_graph import GOAL, START
+
+
+class DijkstraTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.nodes = {
+            "start": (0.0, 0.0),
+            "goal": (2.0, 0.0),
+            "middle": (1.0, 1.0),
+        }
+        self.streets = [
+            ("start", "goal", 0.9),
+            ("start", "middle", 0.1),
+            ("middle", "goal", 0.1),
+        ]
+
+    def test_selects_path_for_shortest_and_safest_objectives(self) -> None:
+        shortest = dijkstra(
+            "start", "goal", "shortest", self.nodes, self.streets
+        )
+        safest = dijkstra(
+            "start", "goal", "safest", self.nodes, self.streets
+        )
+
+        self.assertEqual(shortest["path"], ["start", "goal"])
+        self.assertEqual(shortest["cost"], 2.0)
+        self.assertEqual(safest["path"], ["start", "middle", "goal"])
+        self.assertAlmostEqual(safest["cost"], 2 * math.sqrt(2) * 1.1)
+
+    def test_matches_astar_optimal_cost_for_both_objectives(self) -> None:
+        for objective in ("shortest", "safest"):
+            with self.subTest(objective=objective):
+                dijkstra_result = dijkstra(START, GOAL, objective)
+                astar_result = a_star(START, GOAL, objective)
+                self.assertAlmostEqual(dijkstra_result["cost"], astar_result["cost"])
+
+    def test_start_equal_to_goal_returns_zero_length_path(self) -> None:
+        result = dijkstra("start", "start", nodes={"start": (0.0, 0.0)}, streets=[])
+
+        self.assertEqual(result["path"], ["start"])
+        self.assertEqual(result["cost"], 0.0)
+        self.assertEqual(result["metrics"]["route_length"], 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

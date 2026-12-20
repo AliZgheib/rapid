@@ -4,8 +4,9 @@ from typing import Literal
 
 from fastapi import APIRouter
 
-from app.algorithms.mock_runs import mock_run
-from app.graph.mock_graph import graph_payload
+from app.algorithms.astar import a_star
+from app.algorithms.dijkstra import dijkstra
+from app.graph.mock_graph import GOAL, START, graph_payload
 
 router = APIRouter()
 
@@ -22,4 +23,18 @@ def get_route(
     objective: Literal["shortest", "safest"] = "safest",
 ) -> dict:
     """Run one algorithm and return what it visited, the route it found and the metrics."""
-    return mock_run(algorithm, objective)
+    result = (
+        dijkstra(START, GOAL, objective)
+        if algorithm == "dijkstra"
+        else a_star(START, GOAL, objective)
+    )
+    return {
+        "mock": False,
+        "algorithm": algorithm,
+        "objective": objective,
+        "start": START,
+        "goal": GOAL,
+        "visited": result["visited"],
+        "path": result["path"],
+        "metrics": result["metrics"],
+    }
