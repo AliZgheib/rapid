@@ -17,7 +17,9 @@ StreetEdge = MockEdge | StoredEdge
 class RouteMetrics(TypedDict):
     nodes_examined: int
     route_length: float
-    route_risk: float
+    mean_edge_risk: float
+    risk_exposure: float
+    objective_cost: float
     run_time_ms: float
 
 
@@ -103,11 +105,15 @@ def best_first_search(
 
             path_edges = [edge_data[(a, b)] for a, b in zip(path, path[1:])]
             route_length = sum(length for length, _ in path_edges)
-            route_risk = (
+            mean_edge_risk = (
                 sum(risk for _, risk in path_edges) / len(path_edges)
                 if path_edges
                 else 0.0
             )
+            risk_exposure = sum(
+                length * risk for length, risk in path_edges
+            )
+            objective_cost = route_length + risk_weight * risk_exposure
             elapsed_ms = (perf_counter() - started_at) * 1000
             return {
                 "visited": visited,
@@ -116,7 +122,9 @@ def best_first_search(
                 "metrics": {
                     "nodes_examined": len(visited),
                     "route_length": round(route_length, 3),
-                    "route_risk": round(route_risk, 3),
+                    "mean_edge_risk": round(mean_edge_risk, 3),
+                    "risk_exposure": round(risk_exposure, 3),
+                    "objective_cost": round(objective_cost, 3),
                     "run_time_ms": round(elapsed_ms, 3),
                 },
             }

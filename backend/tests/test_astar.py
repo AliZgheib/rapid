@@ -28,7 +28,9 @@ class AStarTests(unittest.TestCase):
 
         self.assertEqual(result["path"], ["start", "goal"])
         self.assertEqual(result["cost"], 2.0)
-        self.assertEqual(result["metrics"]["route_risk"], 0.9)
+        self.assertEqual(result["metrics"]["mean_edge_risk"], 0.9)
+        self.assertAlmostEqual(result["metrics"]["risk_exposure"], 1.8, places=1)
+        self.assertAlmostEqual(result["metrics"]["objective_cost"], 3.8, places=1)
 
     def test_safest_objective_uses_weighted_distance_and_reports_average_risk(self) -> None:
         result = a_star("start", "goal", "safest", self.nodes, self.streets)
@@ -38,14 +40,16 @@ class AStarTests(unittest.TestCase):
             result["cost"],
             math.sqrt(2) * 2 * (1 + RISK_WEIGHT * 0.1),
         )
-        self.assertEqual(result["metrics"]["route_risk"], 0.1)
+        self.assertEqual(result["metrics"]["mean_edge_risk"], 0.1)
 
     def test_start_equal_to_goal_returns_zero_length_path(self) -> None:
         result = a_star("start", "start", nodes=self.nodes, streets=[])
 
         self.assertEqual(result["path"], ["start"])
         self.assertEqual(result["metrics"]["route_length"], 0.0)
-        self.assertEqual(result["metrics"]["route_risk"], 0.0)
+        self.assertEqual(result["metrics"]["mean_edge_risk"], 0.0)
+        self.assertEqual(result["metrics"]["risk_exposure"], 0.0)
+        self.assertEqual(result["metrics"]["objective_cost"], 0.0)
 
     def test_rejects_risk_outside_normalized_range(self) -> None:
         with self.assertRaisesRegex(ValueError, "normalized to \\[0, 1\\]"):

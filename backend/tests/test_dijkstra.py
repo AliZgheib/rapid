@@ -32,6 +32,11 @@ class DijkstraTests(unittest.TestCase):
         self.assertEqual(shortest["cost"], 2.0)
         self.assertEqual(safest["path"], ["start", "middle", "goal"])
         self.assertAlmostEqual(safest["cost"], 2 * math.sqrt(2) * 1.1)
+        
+        # Verify new metrics
+        self.assertAlmostEqual(shortest["metrics"]["mean_edge_risk"], 0.9, places=1)
+        self.assertAlmostEqual(shortest["metrics"]["risk_exposure"], 1.8, places=1)
+        self.assertAlmostEqual(shortest["metrics"]["objective_cost"], 3.8, places=1)
 
     def test_matches_astar_optimal_cost_for_both_objectives(self) -> None:
         for objective in ("shortest", "safest"):
@@ -70,6 +75,9 @@ class DijkstraTests(unittest.TestCase):
         self.assertEqual(result["path"], ["start"])
         self.assertEqual(result["cost"], 0.0)
         self.assertEqual(result["metrics"]["route_length"], 0.0)
+        self.assertEqual(result["metrics"]["mean_edge_risk"], 0.0)
+        self.assertEqual(result["metrics"]["risk_exposure"], 0.0)
+        self.assertEqual(result["metrics"]["objective_cost"], 0.0)
 
 
 if __name__ == "__main__":

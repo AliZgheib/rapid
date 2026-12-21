@@ -41,7 +41,9 @@ export type RouteRun = {
   metrics: {
     nodes_examined: number;
     route_length: number;
-    route_risk: number;
+    mean_edge_risk: number;
+    risk_exposure: number;
+    objective_cost: number;
     run_time_ms: number | null;
   };
 };
@@ -98,7 +100,9 @@ export type WindsorRouteRun = {
   metrics: {
     nodes_examined: number;
     route_length: number;
-    route_risk: number;
+    mean_edge_risk: number;
+    risk_exposure: number;
+    objective_cost: number;
     run_time_ms: number | null;
   };
 };

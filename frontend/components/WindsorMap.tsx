@@ -439,7 +439,7 @@ export default function WindsorMap() {
                     {routeComparison.shortest && routeComparison.safest && (
                       <div className="tradeoff-statement" style={{ marginBottom: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
                         <p style={{ fontSize: '0.9em', color: 'var(--accent)', fontWeight: 500, margin: 0 }}>
-                          The risk-aware route is <strong>{((routeComparison.safest.metrics.route_length / routeComparison.shortest.metrics.route_length - 1) * 100).toFixed(0)}% longer</strong> and has <strong>{((1 - routeComparison.safest.metrics.route_risk / routeComparison.shortest.metrics.route_risk) * 100).toFixed(0)}% lower average edge risk</strong> than the shortest route.
+                          The risk-aware route is <strong>{((routeComparison.safest.metrics.route_length / routeComparison.shortest.metrics.route_length - 1) * 100).toFixed(0)}% longer</strong> and has <strong>{((1 - routeComparison.safest.metrics.mean_edge_risk / routeComparison.shortest.metrics.mean_edge_risk) * 100).toFixed(0)}% lower mean edge risk</strong> than the shortest route.
                         </p>
                       </div>
                     )}
@@ -448,8 +448,14 @@ export default function WindsorMap() {
                       <dt>Distance</dt>
                       <dd>{routeResult.metrics.route_length.toFixed(0)} m</dd>
                       
-                      <dt>Risk score</dt>
-                      <dd>{routeResult.metrics.route_risk.toFixed(3)} (0–1)</dd>
+                      <dt>Mean Edge Risk</dt>
+                      <dd>{routeResult.metrics.mean_edge_risk.toFixed(3)} (0–1)</dd>
+                      
+                      <dt>Risk Exposure</dt>
+                      <dd>{routeResult.metrics.risk_exposure.toFixed(3)} m·risk</dd>
+                      
+                      <dt>Objective Cost</dt>
+                      <dd>{routeResult.metrics.objective_cost.toFixed(3)}</dd>
                       
                       <dt>Algorithm time</dt>
                       <dd>{routeResult.metrics.run_time_ms.toFixed(2)} ms</dd>
@@ -489,8 +495,11 @@ export default function WindsorMap() {
                             <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Distance</dt>
                             <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.route_length.toFixed(0)} m</dd>
                             
-                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Risk</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.route_risk.toFixed(3)}</dd>
+                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Mean Edge Risk</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.mean_edge_risk.toFixed(3)}</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Risk Exposure</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.risk_exposure.toFixed(3)}</dd>
                             
                             <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Nodes examined</dt>
                             <dd style={{ margin: 0, fontWeight: 600, color: '#d9534f' }}>{algorithmComparison.dijkstra.metrics.nodes_examined}</dd>
@@ -507,8 +516,11 @@ export default function WindsorMap() {
                             <dt style={{ fontWeight: 500, color: '#4caf50' }}>Distance</dt>
                             <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.route_length.toFixed(0)} m</dd>
                             
-                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Risk</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.route_risk.toFixed(3)}</dd>
+                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Mean Edge Risk</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.mean_edge_risk.toFixed(3)}</dd>
+                            
+                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Risk Exposure</dt>
+                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.risk_exposure.toFixed(3)}</dd>
                             
                             <dt style={{ fontWeight: 500, color: '#4caf50' }}>Nodes examined</dt>
                             <dd style={{ margin: 0, fontWeight: 600, color: '#4caf50' }}>{algorithmComparison.astar.metrics.nodes_examined}</dd>
@@ -521,13 +533,23 @@ export default function WindsorMap() {
 
                       {/* Efficiency Ratio */}
                       <div style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#fffacd', borderRadius: '0.375rem', border: '1px solid #ffd700' }}>
-                        <p style={{ margin: 0, fontSize: '0.95em', fontWeight: 500, color: '#333' }}>
-                          🚀 <strong>A* is {((algorithmComparison.dijkstra.metrics.nodes_examined / algorithmComparison.astar.metrics.nodes_examined) * 100 - 100).toFixed(0)}% more efficient</strong>
-                          <br />
-                          <span style={{ fontSize: '0.85em', color: '#666' }}>
-                            A* examined {algorithmComparison.astar.metrics.nodes_examined} nodes vs Dijkstra's {algorithmComparison.dijkstra.metrics.nodes_examined} (pruned {(100 - (algorithmComparison.astar.metrics.nodes_examined / algorithmComparison.dijkstra.metrics.nodes_examined) * 100).toFixed(0)}% of search space)
-                          </span>
-                        </p>
+                        {(() => {
+                          const dijkstraNodes = algorithmComparison.dijkstra.metrics.nodes_examined;
+                          const astarNodes = algorithmComparison.astar.metrics.nodes_examined;
+                          const fewedNodesPct = dijkstraNodes > 0 
+                            ? Math.round(((dijkstraNodes - astarNodes) / dijkstraNodes) * 100)
+                            : 0;
+                          
+                          return (
+                            <p style={{ margin: 0, fontSize: '0.95em', fontWeight: 500, color: '#333' }}>
+                              🚀 <strong>A* examined {fewedNodesPct}% fewer nodes</strong>
+                              <br />
+                              <span style={{ fontSize: '0.85em', color: '#666' }}>
+                                A* examined {astarNodes} nodes vs Dijkstra's {dijkstraNodes}
+                              </span>
+                            </p>
+                          );
+                        })()}
                       </div>
                     </div>
 
