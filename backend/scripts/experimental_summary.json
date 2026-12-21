@@ -1,0 +1,68 @@
+{
+  "rq1": {
+    "median_nodes_dijkstra": 199.0,
+    "median_nodes_astar": 75.0,
+    "percentage_reduction_in_nodes_astar": 62.312,
+    "median_runtime_dijkstra_ms": 0.321,
+    "median_runtime_astar_ms": 0.219,
+    "maximum_median_cost_difference": 0.0
+  },
+  "rq2": {
+    "mean_route_length_shortest": 2640.827,
+    "mean_route_length_risk_aware": 2651.873,
+    "percentage_increase_in_distance": 0.418,
+    "mean_risk_exposure_shortest": 399.611487,
+    "mean_risk_exposure_risk_aware": 313.47508,
+    "percentage_reduction_in_risk_exposure": 21.555
+  },
+  "rq3": {
+    "0.0": {
+      "mean_route_length_m": 2640.827,
+      "median_route_length_m": 1799.4,
+      "mean_risk_exposure": 399.611487
+    },
+    "0.5": {
+      "mean_route_length_m": 2651.247,
+      "median_route_length_m": 1799.4,
+      "mean_risk_exposure": 314.61752
+    },
+    "1.0": {
+      "mean_route_length_m": 2651.873,
+      "median_route_length_m": 1799.4,
+      "mean_risk_exposure": 313.47508
+    },
+    "2.0": {
+      "mean_route_length_m": 2663.58,
+      "median_route_length_m": 1799.4,
+      "mean_risk_exposure": 304.878147
+    },
+    "5.0": {
+      "mean_route_length_m": 2948.96,
+      "median_route_length_m": 1799.4,
+      "mean_risk_exposure": 220.668867
+    }
+  },
+  "environment": {
+    "processor": "x86_64",
+    "machine": "x86_64",
+    "ram": "7.76 GB",
+    "operating_system": "Linux-6.8.0-1073-azure-x86_64-with-glibc2.39",
+    "python_version": "3.14.2"
+  },
+  "experiment": {
+    "route_count": 15,
+    "algorithms": [
+      "dijkstra",
+      "astar"
+    ],
+    "risk_weights": [
+      0.0,
+      0.5,
+      1.0,
+      2.0,
+      5.0
+    ],
+    "repetitions": 30,
+    "total_searches": 4500
+  }
+}

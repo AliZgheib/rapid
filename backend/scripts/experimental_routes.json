@@ -1,0 +1,107 @@
+[
+  {
+    "route_category": "Short",
+    "start_node": 256885149,
+    "goal_node": 4309985766,
+    "route_length_m": 962.2,
+    "route_id": "short-01"
+  },
+  {
+    "route_category": "Short",
+    "start_node": 251549288,
+    "goal_node": 4728119956,
+    "route_length_m": 719.8,
+    "route_id": "short-02"
+  },
+  {
+    "route_category": "Short",
+    "start_node": 354701664,
+    "goal_node": 354709608,
+    "route_length_m": 740.0,
+    "route_id": "short-03"
+  },
+  {
+    "route_category": "Short",
+    "start_node": 257079493,
+    "goal_node": 256885144,
+    "route_length_m": 598.4,
+    "route_id": "short-04"
+  },
+  {
+    "route_category": "Short",
+    "start_node": 1855144479,
+    "goal_node": 593032902,
+    "route_length_m": 769.1,
+    "route_id": "short-05"
+  },
+  {
+    "route_category": "Medium",
+    "start_node": 354696560,
+    "goal_node": 253666161,
+    "route_length_m": 2155.4,
+    "route_id": "medium-01"
+  },
+  {
+    "route_category": "Medium",
+    "start_node": 593033010,
+    "goal_node": 593032985,
+    "route_length_m": 1680.2,
+    "route_id": "medium-02"
+  },
+  {
+    "route_category": "Medium",
+    "start_node": 256918744,
+    "goal_node": 259379489,
+    "route_length_m": 1799.4,
+    "route_id": "medium-03"
+  },
+  {
+    "route_category": "Medium",
+    "start_node": 256886352,
+    "goal_node": 257083527,
+    "route_length_m": 1753.2,
+    "route_id": "medium-04"
+  },
+  {
+    "route_category": "Medium",
+    "start_node": 5380854369,
+    "goal_node": 256179172,
+    "route_length_m": 1978.8,
+    "route_id": "medium-05"
+  },
+  {
+    "route_category": "Long",
+    "start_node": 251591287,
+    "goal_node": 353314149,
+    "route_length_m": 4133.7,
+    "route_id": "long-01"
+  },
+  {
+    "route_category": "Long",
+    "start_node": 256179664,
+    "goal_node": 4324499217,
+    "route_length_m": 4937.3,
+    "route_id": "long-02"
+  },
+  {
+    "route_category": "Long",
+    "start_node": 253588564,
+    "goal_node": 249996820,
+    "route_length_m": 7940.7,
+    "route_id": "long-03"
+  },
+  {
+    "route_category": "Long",
+    "start_node": 353314025,
+    "goal_node": 257489927,
+    "route_length_m": 2991.2,
+    "route_id": "long-04"
+  },
+  {
+    "route_category": "Long",
+    "start_node": 257079660,
+    "goal_node": 354717807,
+    "route_length_m": 6453.0,
+    "route_id": "long-05"
+  }
+]
