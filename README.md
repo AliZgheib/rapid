@@ -24,6 +24,7 @@ The system demonstrates how heuristic-guided search can achieve better performan
 - Node.js 20+ (frontend)
 - Python 3.10+ (backend)
 - Git
+- OSMnx only for re-downloading the street network: `pip install osmnx`
 
 ## Setup
 
@@ -81,21 +82,33 @@ Endpoints: `GET /api/route?algorithm=astar&objective=shortest`, `GET /api/route?
 
 Endpoints: `GET /api/windsor/route?algorithm=dijkstra&objective=safest&risk_weight=1.0`, `GET /api/windsor/route?algorithm=astar&objective=safest&risk_weight=1.0`
 
+## Reproducing the Experiments
+
+From the `backend` directory, run:
+
+```bash
+python scripts/run_experiments.py --repetitions 30
+```
+
+This uses seed `8700`, 15 reproducible Windsor routes, Dijkstra and A*, and risk weights `0`, `0.5`, `1`, `2`, and `5`. It generates:
+
+- `scripts/experimental_results.csv` - 4,500 search-result rows
+- `scripts/experimental_routes.json` - route IDs and start/goal intersection IDs
+- `scripts/experimental_summary.json` - summary metrics and system information
+
+The CSV columns include the algorithm, trial, nodes examined, runtime, route length, mean risk, risk exposure, and path cost. Compare Dijkstra and A* at the same route and risk weight; differences in objective cost should be investigated rather than excluded.
+
+## Data and A* Limitations
+
+- The Windsor street network is downloaded from OpenStreetMap using `backend/scripts/pull_street_data.py`.
+- Police-reported incident points are downloaded from the Windsor Police ArcGIS service using `backend/scripts/pull_incident_data.py`.
+- `backend/scripts/compute_risk.py` assigns normalized street risks from nearby incidents.
+- The incident locations are anonymized to a block and should be treated as approximate historical data, not a guarantee of present safety.
+- A* uses Haversine straight-line distance from the current intersection to the goal. This is a lower bound for the stored edge lengths used in the Windsor graph, but geographic distance should not be interpreted as exact travel distance.
+
 ## Key Experiment: Algorithm Comparison
 
-**Objective**: Compare Dijkstra and A* on nodes examined, runtime, and solution quality.
-
-**Procedure**:
-1. Select start/goal pairs on Windsor map
-2. Run algorithms individually; record metrics
-3. Toggle comparison mode; run both simultaneously
-4. Vary risk weight (0–5) and repeat
-
-**Expected Results**:
-- Both find same optimal path
-- A* examines fewer nodes (heuristic guidance)
-- A* runtime comparable or faster than Dijkstra
-- Higher risk weights increase search difficulty
+The experiment compares Dijkstra and A* across nodes examined, runtime, route length, risk, risk exposure, and objective cost. A* should be compared with Dijkstra per route and risk weight, rather than assumed to produce an identical path in every implementation or dataset.
 
 ## Project Structure
 
