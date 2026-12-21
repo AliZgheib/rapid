@@ -439,7 +439,7 @@ export default function WindsorMap() {
                     {routeComparison.shortest && routeComparison.safest && (
                       <div className="tradeoff-statement" style={{ marginBottom: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
                         <p style={{ fontSize: '0.9em', color: 'var(--accent)', fontWeight: 500, margin: 0 }}>
-                          The safest route is <strong>{((routeComparison.safest.metrics.route_length / routeComparison.shortest.metrics.route_length - 1) * 100).toFixed(0)}% longer</strong> but <strong>{((1 - routeComparison.safest.metrics.route_risk / routeComparison.shortest.metrics.route_risk) * 100).toFixed(0)}% safer</strong> than the shortest.
+                          The risk-aware route is <strong>{((routeComparison.safest.metrics.route_length / routeComparison.shortest.metrics.route_length - 1) * 100).toFixed(0)}% longer</strong> and has <strong>{((1 - routeComparison.safest.metrics.route_risk / routeComparison.shortest.metrics.route_risk) * 100).toFixed(0)}% lower average edge risk</strong> than the shortest route.
                         </p>
                       </div>
                     )}
@@ -477,7 +477,7 @@ export default function WindsorMap() {
                 {routeResult && algorithmComparison && compareAlgorithms && (
                   <div className="route-results">
                     <p className="muted" style={{ fontSize: '0.85em', marginBottom: '0.75rem' }}>
-                      <strong>For project purposes:</strong> Both algorithms find the same optimal path using different strategies. Dijkstra explores uniformly; A* uses a heuristic (straight-line distance) to guide search toward the goal.
+                      <strong>For project purposes:</strong> Both algorithms optimize the configured objective using different strategies. Dijkstra explores uniformly; A* uses straight-line distance to guide search toward the goal. Their costs and paths should be compared for each route and risk weight.
                     </p>
 
                     <div style={{ marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
