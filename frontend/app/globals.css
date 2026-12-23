@@ -870,8 +870,9 @@ a {
   display: block;
 }
 
-/* One-screen pages (Home, Demo, Team): exactly as tall as the window, no scrolling. */
-body:has(.screen) {
+/* One-screen pages (Home, Demo, Team): exactly as tall as the window, no scrolling.
+   Next keeps the page you left mounted with display: none, so ignore hidden ones. */
+body:has(.screen:not([style*="display: none"])) {
   height: 100svh;
   min-height: 0;
   overflow: hidden;
@@ -946,7 +947,7 @@ body:has(.screen) {
 
 /* Phones: let the page scroll instead. */
 @media (max-width: 900px) {
-  body:has(.screen) {
+  body:has(.screen:not([style*="display: none"])) {
     height: auto;
     min-height: 100vh;
     overflow: visible;
