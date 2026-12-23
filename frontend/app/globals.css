@@ -994,6 +994,14 @@ body:has(.screen) {
   gap: 2.5rem;
 }
 
+/* Phones and small tablets: one column, text first and the map under it. */
+@media (max-width: 900px) {
+  .home-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+
 .home-side {
   justify-content: center;
   gap: 1.75rem;
