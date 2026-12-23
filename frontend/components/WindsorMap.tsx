@@ -11,10 +11,11 @@ import {
   type NearestNode,
   type WindsorGraph,
   type WindsorIncidents,
+  type WindsorRouteRun,
 } from "@/lib/api";
 import { paletteFor, riskColor, riskWidth } from "@/lib/mapStyle";
 
-// Same street colours as the Home page: pale grey when safe, then light red up to strong red.
+// Same street colours as the Home page: pale when safe, then light red up to strong red.
 const palette = paletteFor();
 const riskBar = `linear-gradient(90deg, ${palette.safe}, ${riskColor(palette, 0.15)}, ${riskColor(palette, 0.5)}, ${riskColor(palette, 1)})`;
 
@@ -41,13 +42,30 @@ const GROUPS = [
   { id: "ignored", label: "Not used for risk (traffic, fraud, other)", color: "#9ca3af", categories: [] as string[] },
 ];
 
-const ON_BY_DEFAULT = ["violent", "property", "other"];
+// The dots hide the red streets, so they start switched off. The Layers section turns them on.
+const ON_BY_DEFAULT: string[] = [];
 
 function groupOf(category: string): (typeof GROUPS)[number] {
   return GROUPS.find((g) => g.categories.includes(category)) ?? GROUPS[GROUPS.length - 1];
 }
 
+const distance = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+const timeMs = (ms: number | null) => (ms === null ? "n/a" : `${ms.toFixed(2)} ms`);
+
 type Pick = { node: NearestNode };
+type CompareState =
+  | { status: "closed" }
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; dijkstra: WindsorRouteRun; astar: WindsorRouteRun; weight: number };
+type Objective = "shortest" | "safest";
+type AlgorithmId = "astar" | "dijkstra";
+
+// The route on the map always uses the risk weight from the slider (a weight of 0 is the shortest route).
+const objective: Objective = "safest";
+
+// Space the floating panel takes on the left of the map (px), so routes are fitted beside it.
+const PANEL_SPACE = 400;
 
 export default function WindsorMap() {
   const mapEl = useRef<HTMLDivElement>(null);
@@ -68,17 +86,20 @@ export default function WindsorMap() {
   const [showStreets, setShowStreets] = useState(true);
   const [enabled, setEnabled] = useState<Set<string>>(new Set(ON_BY_DEFAULT));
   const [picks, setPicks] = useState<Pick[]>([]);
-  const [algorithm, setAlgorithm] = useState<"astar" | "dijkstra">("astar");
-  const [objective, setObjective] = useState<"shortest" | "safest">("safest");
+  const [algorithm, setAlgorithm] = useState<AlgorithmId>("astar");
   const [riskWeight, setRiskWeight] = useState(1);
   const [routeError, setRouteError] = useState(false);
-  const [routeResult, setRouteResult] = useState<any>(null);
-  const [routeComparison, setRouteComparison] = useState<any>(null);
+  const [routeResult, setRouteResult] = useState<WindsorRouteRun | null>(null);
+  const [routeComparison, setRouteComparison] = useState<{ shortest: WindsorRouteRun; safest: WindsorRouteRun } | null>(null);
   const [animationFrame, setAnimationFrame] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
-  const [compareAlgorithms, setCompareAlgorithms] = useState(false);
-  const [algorithmComparison, setAlgorithmComparison] = useState<any>(null);
+  const [compare, setCompare] = useState<CompareState>({ status: "closed" });
+  const compareRequest = useRef(0);
+  const [panelOpen, setPanelOpen] = useState(true);
   const routeRequest = useRef(0);
+  const routeShown = useRef(false);
+  const sliderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [sliderValue, setSliderValue] = useState(1);
   const animationFrameRef = useRef(0);
 
   // Load the data.
@@ -97,12 +118,14 @@ export default function WindsorMap() {
   // Create the map once.
   useEffect(() => {
     let cancelled = false;
+    let sizeWatcher: ResizeObserver | null = null;
     (async () => {
       const L = await import("leaflet");
       if (cancelled || !mapEl.current || mapRef.current) return;
       leafletRef.current = L;
-      // The wheel only zooms the map after you click it, so the page can still scroll past it.
-      const map = L.map(mapEl.current, { preferCanvas: true, scrollWheelZoom: false }).setView([42.3, -83.05], 12);
+      // The map fills the page, so the wheel can always zoom it. Zoom buttons sit top right, away from the panel.
+      const map = L.map(mapEl.current, { preferCanvas: true, zoomControl: false }).setView([42.3, -83.05], 12);
+      L.control.zoom({ position: "topright" }).addTo(map);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -112,9 +135,7 @@ export default function WindsorMap() {
       pickLayer.current = L.layerGroup().addTo(map);
       routeLayer.current = L.layerGroup().addTo(map);
 
-      map.on("mouseout", () => map.scrollWheelZoom.disable());
       map.on("click", async (e: Leaflet.LeafletMouseEvent) => {
-        map.scrollWheelZoom.enable();
         const found = await getNearestNode(e.latlng.lat, e.latlng.lng);
         if (!found) return;
         // First click is the start, second is the goal, a third click starts over.
@@ -122,11 +143,15 @@ export default function WindsorMap() {
         picksRef.current = next;
         setPicks(next);
       });
+      // Keep the map sized to its box, so the first fit and later layout changes stay correct.
+      sizeWatcher = new ResizeObserver(() => map.invalidateSize());
+      sizeWatcher.observe(mapEl.current);
       mapRef.current = map;
       setReady(true);
     })();
     return () => {
       cancelled = true;
+      sizeWatcher?.disconnect();
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -139,10 +164,15 @@ export default function WindsorMap() {
     if (!ready || !L || !layer || !graph) return;
     layer.clearLayers();
     if (!fitted.current) {
-      // Show all of Windsor the first time the streets arrive.
-      mapRef.current?.invalidateSize();
-      mapRef.current?.fitBounds(graph.bounds);
+      // Show all of Windsor the first time the streets arrive, beside the panel.
+      const wide = window.innerWidth > 900;
+      const map = mapRef.current;
       fitted.current = true;
+      // Wait one frame so the page has its final size before fitting.
+      requestAnimationFrame(() => {
+        map?.invalidateSize();
+        map?.fitBounds(graph.bounds, { paddingTopLeft: [wide ? PANEL_SPACE : 20, 20], paddingBottomRight: [20, 20] });
+      });
     }
     if (!showStreets) return;
     const renderer = L.canvas({ padding: 0.3 });
@@ -205,123 +235,142 @@ export default function WindsorMap() {
     return out;
   }, [incidents]);
 
+  // Ask the back end for the route(s) whenever the picks or the options change.
   useEffect(() => {
     const L = leafletRef.current;
     const layer = routeLayer.current;
     if (!ready || !L || !layer || !graph) return;
 
-    layer.clearLayers();
+    // When only a setting changed, keep the old route on screen until the new one arrives, so nothing flickers.
+    const keepOld = picks.length === 2 && routeShown.current;
     setRouteError(false);
-    setRouteResult(null);
-    setRouteComparison(null);
-    setAlgorithmComparison(null);
-    setAnimationFrame(0);
-    setIsAnimating(false);
+    if (!keepOld) {
+      layer.clearLayers();
+      routeShown.current = false;
+      setRouteResult(null);
+      setRouteComparison(null);
+      setAnimationFrame(0);
+      setIsAnimating(false);
+    }
     const requestId = ++routeRequest.current;
     if (picks.length !== 2) return;
 
-    if (compareAlgorithms) {
-      // Fetch from BOTH algorithms for the selected objective
-      Promise.all([
-        getWindsorRoute(picks[0].node.node, picks[1].node.node, "dijkstra", objective, riskWeight),
-        getWindsorRoute(picks[0].node.node, picks[1].node.node, "astar", objective, riskWeight),
-      ]).then(([dijkstraRoute, astarRoute]) => {
-        if (requestId !== routeRequest.current) return;
-        
-        if (!dijkstraRoute || !astarRoute) {
-          setRouteError(true);
-          return;
-        }
-
-        // Show A* result by default on the map
-        setRouteResult(astarRoute);
-        setAlgorithmComparison({ dijkstra: dijkstraRoute, astar: astarRoute });
-        setIsAnimating(true);
-        animationFrameRef.current = 0;
+    // Zoom to the route, beside the panel.
+    const fitRoute = (path: number[]) => {
+      const points = path
+        .map((id) => graph.nodes[String(id)])
+        .filter((p): p is [number, number] => Boolean(p));
+      if (points.length < 2) return;
+      const wide = window.innerWidth > 900;
+      mapRef.current?.fitBounds(points, {
+        paddingTopLeft: [wide ? PANEL_SPACE : 40, 60],
+        paddingBottomRight: [60, 60],
+        maxZoom: 16,
       });
-    } else {
-      // Fetch both shortest and safest for comparison (original behavior)
-      Promise.all([
-        getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "shortest", riskWeight),
-        getWindsorRoute(picks[0].node.node, picks[1].node.node, algorithm, "safest", riskWeight),
-      ]).then(([shortest, safest]) => {
-        if (requestId !== routeRequest.current) return;
-        
-        const route = objective === "shortest" ? shortest : safest;
-        if (!route || !shortest || !safest) {
-          setRouteError(true);
-          return;
-        }
+    };
 
-        setRouteResult(route);
-        setRouteComparison({ shortest, safest });
-        setIsAnimating(true);
+    // Show a route: a new pick zooms to it and draws it step by step, a setting change shows it at once.
+    const show = (path: number[]) => {
+      if (keepOld) {
+        animationFrameRef.current = path.length;
+        setAnimationFrame(path.length);
+        setIsAnimating(false);
+      } else {
+        fitRoute(path);
         animationFrameRef.current = 0;
-      });
-    }
-  }, [ready, graph, picks, algorithm, objective, riskWeight, compareAlgorithms]);
+        setIsAnimating(true);
+      }
+      routeShown.current = true;
+    };
 
-  // Animation loop for drawing route step-by-step
+    const [from, to] = [picks[0].node.node, picks[1].node.node];
+
+    // Shortest and safest, so the two can be compared.
+    Promise.all([
+      getWindsorRoute(from, to, algorithm, "shortest", riskWeight),
+      getWindsorRoute(from, to, algorithm, "safest", riskWeight),
+    ]).then(([shortest, safest]) => {
+      if (requestId !== routeRequest.current) return;
+      const route = objective === "shortest" ? shortest : safest;
+      if (!route || !shortest || !safest) {
+        setRouteError(true);
+        return;
+      }
+      setRouteResult(route);
+      setRouteComparison({ shortest, safest });
+      show(route.path);
+    });
+  }, [ready, graph, picks, algorithm, riskWeight]);
+
+  // Esc closes the comparison window.
+  const compareOpen = compare.status !== "closed";
+  useEffect(() => {
+    if (!compareOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCompare({ status: "closed" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [compareOpen]);
+
+  // Animation loop for drawing the route step by step.
   useEffect(() => {
     if (!isAnimating || !routeResult || !graph || !leafletRef.current) return;
-    
+
     const timer = setInterval(() => {
       animationFrameRef.current += 1;
       setAnimationFrame(animationFrameRef.current);
-      
+
       if (animationFrameRef.current >= routeResult.path.length) {
         setIsAnimating(false);
       }
     }, 150);
-    
+
     return () => clearInterval(timer);
   }, [isAnimating, routeResult, graph]);
 
-  // Draw the animated path with risk-based coloring
+  // Draw the animated path, each piece coloured by the risk of its street.
   useEffect(() => {
     const L = leafletRef.current;
     const layer = routeLayer.current;
     if (!ready || !L || !layer || !graph || !routeResult || animationFrame === 0) return;
 
     layer.clearLayers();
-    const { riskColor } = require("@/lib/mapStyle");
-    const palette = paletteFor();
 
     const path = routeResult.path.slice(0, animationFrame);
     const coordinates = path
-      .map((nodeId: number) => graph.nodes[String(nodeId)])
-      .filter((coordinate: any): coordinate is [number, number] => Boolean(coordinate));
+      .map((nodeId) => graph.nodes[String(nodeId)])
+      .filter((coordinate): coordinate is [number, number] => Boolean(coordinate));
 
     if (coordinates.length < 1) return;
 
-    // Build a lookup for street risks: "fromNodeId,toNodeId" -> risk
+    // Look up street risks by their end points: "fromNodeId,toNodeId" -> risk.
     const streetRisks = new Map<string, number>();
     for (const [lat1, lon1, lat2, lon2, risk] of graph.streets) {
-      // Find the nodes for these coordinates
       for (let i = 0; i < path.length - 1; i++) {
-        const n1 = path[i];
-        const n2 = path[i + 1];
-        const [lat_n1, lon_n1] = graph.nodes[String(n1)] || [0, 0];
-        const [lat_n2, lon_n2] = graph.nodes[String(n2)] || [0, 0];
-        // Check if this street matches this edge (within small tolerance for floating point)
-        if (Math.abs(lat1 - lat_n1) < 0.0001 && Math.abs(lon1 - lon_n1) < 0.0001 &&
-            Math.abs(lat2 - lat_n2) < 0.0001 && Math.abs(lon2 - lon_n2) < 0.0001) {
-          streetRisks.set(`${n1},${n2}`, risk);
+        const [latA, lonA] = graph.nodes[String(path[i])] || [0, 0];
+        const [latB, lonB] = graph.nodes[String(path[i + 1])] || [0, 0];
+        const near = (la: number, lo: number, lb: number, ob: number) => Math.abs(la - lb) < 0.0001 && Math.abs(lo - ob) < 0.0001;
+        // A street is stored once, but the route can travel it in either direction.
+        const forward = near(lat1, lon1, latA, lonA) && near(lat2, lon2, latB, lonB);
+        const backward = near(lat1, lon1, latB, lonB) && near(lat2, lon2, latA, lonA);
+        if (forward || backward) {
+          streetRisks.set(`${path[i]},${path[i + 1]}`, risk);
         }
       }
     }
 
-    // Draw individual segments with per-segment coloring
+    // A white outline first, so the route stands out from the streets underneath.
+    L.polyline(coordinates, { color: "#ffffff", weight: 10, opacity: 0.95, lineCap: "round", lineJoin: "round" }).addTo(layer);
+    L.polyline(coordinates, { color: "#1f2937", weight: 7.5, opacity: 0.35, lineCap: "round", lineJoin: "round" }).addTo(layer);
+
     for (let i = 0; i < coordinates.length - 1; i++) {
-      const seg = coordinates.slice(i, i + 2);
-      const nodeKey = `${path[i]},${path[i + 1]}`;
-      const segmentRisk = streetRisks.get(nodeKey) ?? 0;
-      const segmentColor = riskColor(palette, segmentRisk);
-      
-      L.polyline(seg, {
-        color: segmentColor,
+      const segmentRisk = streetRisks.get(`${path[i]},${path[i + 1]}`) ?? 0;
+      L.polyline(coordinates.slice(i, i + 2), {
+        color: riskColor(palette, segmentRisk),
         weight: 5,
-        opacity: 0.9,
+        opacity: 1,
+        lineCap: "round",
       }).addTo(layer);
     }
   }, [animationFrame, routeResult, graph, ready]);
@@ -335,6 +384,38 @@ export default function WindsorMap() {
     });
   }
 
+  function clearPicks() {
+    picksRef.current = [];
+    setPicks([]);
+  }
+
+  // Run both algorithms on the chosen points and show them side by side in a window.
+  function openCompare() {
+    if (picks.length !== 2) return;
+    const [from, to] = [picks[0].node.node, picks[1].node.node];
+    const weight = riskWeight;
+    const requestId = ++compareRequest.current;
+    setCompare({ status: "loading" });
+    Promise.all([
+      getWindsorRoute(from, to, "dijkstra", objective, weight),
+      getWindsorRoute(from, to, "astar", objective, weight),
+    ]).then(([dijkstra, astar]) => {
+      if (requestId !== compareRequest.current) return;
+      setCompare(dijkstra && astar ? { status: "ready", dijkstra, astar, weight } : { status: "error" });
+    });
+  }
+
+  function closeCompare() {
+    compareRequest.current += 1;
+    setCompare({ status: "closed" });
+  }
+
+  function replay() {
+    animationFrameRef.current = 0;
+    setAnimationFrame(0);
+    setIsAnimating(true);
+  }
+
   if (failed) {
     return (
       <main className="stage-wrap">
@@ -345,257 +426,192 @@ export default function WindsorMap() {
     );
   }
 
+  const hasRoute = picks.length === 2;
+  const loadingMap = !graph || !ready;
+  const routeLoading = hasRoute && !routeResult && !routeError;
+
+  // The headline for the shortest-versus-safest comparison.
+  let tradeoff: string | null = null;
+  if (routeComparison) {
+    const { shortest, safest } = routeComparison;
+    const longer = (safest.metrics.route_length / shortest.metrics.route_length - 1) * 100;
+    const lower = shortest.metrics.mean_edge_risk > 0
+      ? (1 - safest.metrics.mean_edge_risk / shortest.metrics.mean_edge_risk) * 100
+      : 0;
+    tradeoff = riskWeight === 0
+      ? "With the risk weight at 0 the route is the shortest one."
+      : Math.round(lower) > 0
+        ? `This route is ${Math.round(longer)}% longer and has ${Math.round(lower)}% lower mean street risk than the shortest route.`
+        : "At this setting the route is about as safe as the shortest one. Move the slider right to avoid risky streets.";
+  }
+
+  const step1 = picks.length > 0 ? "done" : "active";
+  const step2 = picks.length >= 2 ? "done" : picks.length === 1 ? "active" : "";
+
   return (
-    <main className="stage-wrap screen">
-      <div className="stage">
-        <div className="stage-side">
-          <div>
-            <p className="eyebrow">Windsor, Ontario</p>
-            <h1>The real Windsor map.</h1>
-            <p className="stage-lead">
-              Streets from OpenStreetMap, coloured by a risk score built from police-reported incidents.
-            </p>
+    <main className="map-page screen">
+      <div ref={mapEl} className={"real-map map-full" + (hasRoute ? "" : " picking")} />
+
+      {loadingMap && (
+        <div className="map-loading" role="status">
+          Loading the Windsor map...
+        </div>
+      )}
+
+      {!panelOpen && (
+        <button type="button" className="map-open" onClick={() => setPanelOpen(true)}>
+          Route options
+        </button>
+      )}
+
+      {panelOpen && (
+        <aside className="map-panel" aria-label="Route planner">
+          <div className="map-panel-head">
+            <div>
+              <p className="eyebrow">Windsor, Ontario</p>
+              <h1>Plan a route</h1>
+            </div>
+            <button type="button" className="map-collapse" onClick={() => setPanelOpen(false)} aria-label="Hide the panel">
+              &laquo;
+            </button>
           </div>
 
-          <div className="stage-controls">
-            <div className="toggle">
-              <span className="toggle-label">Choose your route</span>
-              <ol className="pick-steps" aria-live="polite">
-                <li className={picks.length > 0 ? "done" : "active"}>
-                  <span className="pick-badge">A</span>
-                  <span>
-                    {picks.length > 0 ? (
-                      <>
-                        <strong>Start set.</strong>
-                      </>
-                    ) : (
-                      <strong>Click the map to choose a start</strong>
-                    )}
-                  </span>
-                </li>
-                <li className={picks.length >= 2 ? "done" : picks.length === 1 ? "active" : ""}>
-                  <span className="pick-badge">B</span>
-                  <span>
-                    {picks.length >= 2 ? (
-                      <>
-                        <strong>Goal set.</strong>
-                      </>
-                    ) : picks.length === 1 ? (
-                      <strong>Now click the map to choose a goal</strong>
-                    ) : (
-                      "Then choose a goal"
-                    )}
-                  </span>
-                </li>
-              </ol>
-              <p className="toggle-note">
-                After a click, the mouse wheel zooms the map.
-                {picks.length >= 2 && " Click again to restart."}
-              </p>
-              <div className="toggle">
-                <div className="toggle-switch">
-                  <input 
-                    type="checkbox" 
-                    checked={compareAlgorithms} 
-                    onChange={(e) => setCompareAlgorithms(e.target.checked)}
-                    disabled={picks.length < 2}
-                    id="compare-toggle"
-                  />
-                  <label htmlFor="compare-toggle" className="toggle-switch-label">
-                    Compare Dijkstra vs A*
-                  </label>
-                </div>
-                {!compareAlgorithms && (
-                  <>
-                    <label className="check">
-                      Algorithm
-                      <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as "astar" | "dijkstra")}>
-                        <option value="astar">A*</option>
-                        <option value="dijkstra">Dijkstra</option>
-                      </select>
-                    </label>
-                  </>
-                )}
-                <label className="check">
-                  Risk weight: {riskWeight.toFixed(1)}
-                  <input
-                    type="range"
-                    min="0"
-                    max="5"
-                    step="0.5"
-                    value={riskWeight}
-                    onChange={(e) => setRiskWeight(Number(e.target.value))}
-                  />
-                </label>
-                <p className="muted" style={{ fontSize: '0.85em', marginTop: '0.25rem', marginBottom: '0.5rem' }}>Risk weight of 0 finds the shortest path. Weight of 0 is high tolerance for risk, weight of 5 is low tolerance.</p>
-                {routeError && <p className="muted">No route could be found.</p>}
-                
-                {routeResult && routeComparison && !compareAlgorithms && (
-                  <div className="route-results">
-                    <p className="muted" style={{ fontSize: '0.85em', marginBottom: '0.75rem' }}>
-                      <strong>For project purposes:</strong> These metrics compare search algorithms on the safety vs. distance tradeoff using Dijkstra (uniform-cost) and A* on a street map scored by police-reported incidents.
-                    </p>
-
-                    {routeComparison.shortest && routeComparison.safest && (
-                      <div className="tradeoff-statement" style={{ marginBottom: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
-                        <p style={{ fontSize: '0.9em', color: 'var(--accent)', fontWeight: 500, margin: 0 }}>
-                          The risk-aware route is <strong>{((routeComparison.safest.metrics.route_length / routeComparison.shortest.metrics.route_length - 1) * 100).toFixed(0)}% longer</strong> and has <strong>{((1 - routeComparison.safest.metrics.mean_edge_risk / routeComparison.shortest.metrics.mean_edge_risk) * 100).toFixed(0)}% lower mean edge risk</strong> than the shortest route.
-                        </p>
-                      </div>
-                    )}
-                    
-                    <dl className="metrics">
-                      <dt>Distance</dt>
-                      <dd>{routeResult.metrics.route_length.toFixed(0)} m</dd>
-                      
-                      <dt>Mean Edge Risk</dt>
-                      <dd>{routeResult.metrics.mean_edge_risk.toFixed(3)} (0–1)</dd>
-                      
-                      <dt>Risk Exposure</dt>
-                      <dd>{routeResult.metrics.risk_exposure.toFixed(3)} m·risk</dd>
-                      
-                      <dt>Objective Cost</dt>
-                      <dd>{routeResult.metrics.objective_cost.toFixed(3)}</dd>
-                      
-                      <dt>Algorithm time</dt>
-                      <dd>{routeResult.metrics.run_time_ms.toFixed(2)} ms</dd>
-                      
-                      <dt>Nodes examined</dt>
-                      <dd>{routeResult.metrics.nodes_examined}</dd>
-                    </dl>
-
-                    <button
-                      type="button"
-                      className="ghost"
-                      style={{ marginTop: '0.5rem', fontSize: '0.9em' }}
-                      disabled={isAnimating}
-                      onClick={() => {
-                        animationFrameRef.current = 0;
-                        setAnimationFrame(0);
-                        setIsAnimating(true);
-                      }}
-                    >
-                      {isAnimating ? 'Drawing...' : '↻ Replay animation'}
-                    </button>
-                  </div>
-                )}
-
-                {routeResult && algorithmComparison && compareAlgorithms && (
-                  <div className="route-results">
-                    <p className="muted" style={{ fontSize: '0.85em', marginBottom: '0.75rem' }}>
-                      <strong>For project purposes:</strong> Both algorithms optimize the configured objective using different strategies. Dijkstra explores uniformly; A* uses straight-line distance to guide search toward the goal. Their costs and paths should be compared for each route and risk weight.
-                    </p>
-
-                    <div style={{ marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid rgba(47, 93, 128, 0.2)' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                        {/* Dijkstra */}
-                        <div style={{ padding: '0.75rem', backgroundColor: 'rgba(47, 93, 128, 0.05)', borderRadius: '0.375rem', border: '1px solid rgba(47, 93, 128, 0.15)' }}>
-                          <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95em', color: 'var(--accent)' }}>Dijkstra</h3>
-                          <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem 0.75rem', fontSize: '0.9em', margin: 0 }}>
-                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Distance</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.route_length.toFixed(0)} m</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Mean Edge Risk</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.mean_edge_risk.toFixed(3)}</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Risk Exposure</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.risk_exposure.toFixed(3)}</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Nodes examined</dt>
-                            <dd style={{ margin: 0, fontWeight: 600, color: '#d9534f' }}>{algorithmComparison.dijkstra.metrics.nodes_examined}</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: 'var(--accent)' }}>Time</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.dijkstra.metrics.run_time_ms.toFixed(2)} ms</dd>
-                          </dl>
-                        </div>
-
-                        {/* A* */}
-                        <div style={{ padding: '0.75rem', backgroundColor: 'rgba(76, 175, 80, 0.05)', borderRadius: '0.375rem', border: '1px solid rgba(76, 175, 80, 0.15)' }}>
-                          <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95em', color: '#4caf50' }}>A* (Heuristic)</h3>
-                          <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem 0.75rem', fontSize: '0.9em', margin: 0 }}>
-                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Distance</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.route_length.toFixed(0)} m</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Mean Edge Risk</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.mean_edge_risk.toFixed(3)}</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Risk Exposure</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.risk_exposure.toFixed(3)}</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Nodes examined</dt>
-                            <dd style={{ margin: 0, fontWeight: 600, color: '#4caf50' }}>{algorithmComparison.astar.metrics.nodes_examined}</dd>
-                            
-                            <dt style={{ fontWeight: 500, color: '#4caf50' }}>Time</dt>
-                            <dd style={{ margin: 0 }}>{algorithmComparison.astar.metrics.run_time_ms.toFixed(2)} ms</dd>
-                          </dl>
-                        </div>
-                      </div>
-
-                      {/* Efficiency Ratio */}
-                      <div style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#fffacd', borderRadius: '0.375rem', border: '1px solid #ffd700' }}>
-                        {(() => {
-                          const dijkstraNodes = algorithmComparison.dijkstra.metrics.nodes_examined;
-                          const astarNodes = algorithmComparison.astar.metrics.nodes_examined;
-                          const fewedNodesPct = dijkstraNodes > 0 
-                            ? Math.round(((dijkstraNodes - astarNodes) / dijkstraNodes) * 100)
-                            : 0;
-                          
-                          return (
-                            <p style={{ margin: 0, fontSize: '0.95em', fontWeight: 500, color: '#333' }}>
-                              🚀 <strong>A* examined {fewedNodesPct}% fewer nodes</strong>
-                              <br />
-                              <span style={{ fontSize: '0.85em', color: '#666' }}>
-                                A* examined {astarNodes} nodes vs Dijkstra's {dijkstraNodes}
-                              </span>
-                            </p>
-                          );
-                        })()}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="ghost"
-                      style={{ marginTop: '0.5rem', fontSize: '0.9em' }}
-                      disabled={isAnimating}
-                      onClick={() => {
-                        animationFrameRef.current = 0;
-                        setAnimationFrame(0);
-                        setIsAnimating(true);
-                      }}
-                    >
-                      {isAnimating ? 'Drawing...' : '↻ Replay animation'}
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {picks.length > 0 && (
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => {
-                    picksRef.current = [];
-                    setPicks([]);
-                    setRouteResult(null);
-                    setRouteComparison(null);
-                    setAlgorithmComparison(null);
-                    setAnimationFrame(0);
-                    setIsAnimating(false);
-                  }}
-                >
-                  Clear
+          <section className="map-section">
+            <ol className={"pick-steps" + (picks.length >= 2 ? " compact" : "")} aria-live="polite">
+              <li className={step1}>
+                <span className="pick-badge">A</span>
+                <span>{picks.length > 0 ? <strong>Start set</strong> : <strong>Click the map to choose a start</strong>}</span>
+              </li>
+              <li className={step2}>
+                <span className="pick-badge">B</span>
+                <span>
+                  {picks.length >= 2 ? (
+                    <strong>Goal set</strong>
+                  ) : picks.length === 1 ? (
+                    <strong>Now click the map to choose a goal</strong>
+                  ) : (
+                    "Then choose a goal"
+                  )}
+                </span>
+              </li>
+            </ol>
+            {picks.length > 0 && (
+              <div className="map-row">
+                <button type="button" className="ghost" onClick={clearPicks}>
+                  Clear points
                 </button>
-              )}
+                {picks.length >= 2 && <span className="map-hint">Click the map to restart.</span>}
+              </div>
+            )}
+          </section>
+
+          <section className="map-section">
+            <h2 className="map-title">Route settings</h2>
+
+            <div className="map-field">
+              <label htmlFor="algorithm" className="map-field-label">Algorithm</label>
+              <div className="select-wrap">
+                <select
+                  id="algorithm"
+                  value={algorithm}
+                  onChange={(e) => setAlgorithm(e.target.value as AlgorithmId)}
+                >
+                  <option value="astar">A* (straight-line heuristic)</option>
+                  <option value="dijkstra">Dijkstra (uniform-cost)</option>
+                </select>
+              </div>
+              <span className="map-hint">
+                {algorithm === "astar"
+                  ? "Guides the search toward the goal, so it examines fewer nodes."
+                  : "Explores outward by cost until it reaches the goal."}
+              </span>
             </div>
 
-            <div className="toggle">
-              <span className="toggle-label">Show on the map</span>
-              <label className="check">
-                <input type="checkbox" checked={showStreets} onChange={(e) => setShowStreets(e.target.checked)} />
-                Streets, coloured by risk
-              </label>
-              {incidentStatus === "loaded" && GROUPS.map((g) => (
+            <label className="map-field">
+              <span className="map-field-top">
+                <span>Route preference</span>
+                <span className="map-hint">Risk weight {sliderValue.toFixed(1)}</span>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="5"
+                step="0.5"
+                value={sliderValue}
+                onChange={(e) => {
+                  // The route is asked for once the slider rests, not at every step of the drag.
+                  const value = Number(e.target.value);
+                  setSliderValue(value);
+                  if (sliderTimer.current) clearTimeout(sliderTimer.current);
+                  sliderTimer.current = setTimeout(() => setRiskWeight(value), 300);
+                }}
+              />
+              <span className="map-field-ends">
+                <span>Shortest</span>
+                <span>Safest</span>
+              </span>
+              <span className="map-hint">Move right to avoid risky streets, even if the route gets longer.</span>
+            </label>
+
+          </section>
+
+          {(hasRoute || routeError) && (
+            <section className="map-section map-results" aria-live="polite">
+              <h2 className="map-title">Result</h2>
+
+              {routeLoading && <p className="map-hint">Finding the route...</p>}
+              {routeError && <p className="map-error">No route could be found between these points.</p>}
+
+              {routeResult && routeComparison && (
+                <>
+                  {tradeoff && <p className="map-headline">{tradeoff}</p>}
+                  <div className="stat-grid">
+                    <div className="stat-card">
+                      <span className="stat-label">Distance</span>
+                      <span className="stat-value">{distance(routeResult.metrics.route_length)}</span>
+                    </div>
+                    <div className="stat-card">
+                      <span className="stat-label">Mean street risk</span>
+                      <span className="stat-value">{routeResult.metrics.mean_edge_risk.toFixed(3)}</span>
+                    </div>
+                  </div>
+                  <details className="map-details">
+                    <summary>Search details</summary>
+                    <dl className="metrics">
+                      <dt>Risk exposure</dt>
+                      <dd>{routeResult.metrics.risk_exposure.toFixed(3)} m risk</dd>
+                      <dt>Objective cost</dt>
+                      <dd>{routeResult.metrics.objective_cost.toFixed(3)}</dd>
+                      <dt>Nodes examined</dt>
+                      <dd>{routeResult.metrics.nodes_examined}</dd>
+                      <dt>Algorithm time</dt>
+                      <dd>{timeMs(routeResult.metrics.run_time_ms)}</dd>
+                    </dl>
+                  </details>
+                </>
+              )}
+
+              {routeResult && (
+                <div className="map-actions">
+                  <button type="button" className="map-compare" onClick={openCompare}>
+                    Compare algorithms
+                  </button>
+                  <button type="button" className="ghost" disabled={isAnimating} onClick={replay}>
+                    {isAnimating ? "Drawing..." : "Replay drawing"}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          <details className="map-section map-layers">
+            <summary className="map-title">Layers</summary>
+            <label className="check">
+              <input type="checkbox" checked={showStreets} onChange={(e) => setShowStreets(e.target.checked)} />
+              Streets, coloured by risk
+            </label>
+            {incidentStatus === "loaded" &&
+              GROUPS.map((g) => (
                 <label key={g.id} className="check">
                   <input type="checkbox" checked={enabled.has(g.id)} onChange={() => toggle(g.id)} />
                   <span className="dot-swatch" style={{ background: g.color }} />
@@ -605,24 +621,101 @@ export default function WindsorMap() {
                   </span>
                 </label>
               ))}
-              {incidentStatus === "loading" && <p className="muted">Loading incident overlay...</p>}
+            {incidentStatus === "loading" && <p className="map-hint">Loading the incident overlay...</p>}
+            {incidentStatus === "unavailable" && (
+              <p className="map-hint">The incident overlay is not available from this server.</p>
+            )}
+          </details>
+        </aside>
+      )}
+
+      {compare.status !== "closed" && (
+        <div className="modal-backdrop" onClick={closeCompare}>
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="compare-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <h2 id="compare-title">Dijkstra and A*</h2>
+              <button type="button" className="map-collapse" onClick={closeCompare} aria-label="Close" autoFocus>
+                &times;
+              </button>
             </div>
-          </div>
 
-          <div className="stage-foot">
-            <ul className="map-key" aria-label="Street risk">
-              <li>
-                Safer
-                <span className="risk-bar" style={{ background: riskBar }} />
-                Riskier streets
-              </li>
-            </ul>
+            {compare.status === "loading" && <p className="map-hint">Running both algorithms...</p>}
+            {compare.status === "error" && <p className="map-error">The comparison could not be run for these points.</p>}
+
+            {compare.status === "ready" && (() => {
+              const d = compare.dijkstra.metrics;
+              const a = compare.astar.metrics;
+              const fewer = d.nodes_examined > 0 ? Math.round(((d.nodes_examined - a.nodes_examined) / d.nodes_examined) * 100) : 0;
+              const samePath = JSON.stringify(compare.dijkstra.path) === JSON.stringify(compare.astar.path);
+              const rows: { label: string; dij: string; ast: string; better?: "dij" | "ast" }[] = [
+                { label: "Distance", dij: distance(d.route_length), ast: distance(a.route_length) },
+                { label: "Mean street risk", dij: d.mean_edge_risk.toFixed(3), ast: a.mean_edge_risk.toFixed(3) },
+                { label: "Risk exposure", dij: d.risk_exposure.toFixed(3), ast: a.risk_exposure.toFixed(3) },
+                { label: "Objective cost", dij: d.objective_cost.toFixed(3), ast: a.objective_cost.toFixed(3) },
+                {
+                  label: "Nodes examined",
+                  dij: String(d.nodes_examined),
+                  ast: String(a.nodes_examined),
+                  better: a.nodes_examined < d.nodes_examined ? "ast" : a.nodes_examined > d.nodes_examined ? "dij" : undefined,
+                },
+                {
+                  label: "Run time",
+                  dij: timeMs(d.run_time_ms),
+                  ast: timeMs(a.run_time_ms),
+                  better:
+                    d.run_time_ms !== null && a.run_time_ms !== null && d.run_time_ms !== a.run_time_ms
+                      ? a.run_time_ms < d.run_time_ms ? "ast" : "dij"
+                      : undefined,
+                },
+              ];
+              return (
+                <>
+                  <p className="map-headline modal-headline">
+                    {fewer > 0
+                      ? `A* examined ${fewer}% fewer nodes than Dijkstra (${a.nodes_examined} against ${d.nodes_examined}).`
+                      : fewer < 0
+                        ? `A* examined ${Math.abs(fewer)}% more nodes than Dijkstra (${a.nodes_examined} against ${d.nodes_examined}).`
+                        : `Both examined ${d.nodes_examined} nodes.`}{" "}
+                    {samePath ? "Both found the same route." : "The two routes differ."}
+                  </p>
+                  <table className="compare-table">
+                    <thead>
+                      <tr>
+                        <th scope="col"><span className="visually-hidden">Measure</span></th>
+                        <th scope="col">Dijkstra</th>
+                        <th scope="col">A*</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.label}>
+                          <th scope="row">{r.label}</th>
+                          <td className={r.better === "dij" ? "best" : ""}>{r.dij}</td>
+                          <td className={r.better === "ast" ? "best" : ""}>{r.ast}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="map-hint">
+                    Same start, goal and risk weight ({compare.weight.toFixed(1)}) for both. The map shows the route from the algorithm chosen in the panel. Run times come from a single run.
+                  </p>
+                </>
+              );
+            })()}
           </div>
         </div>
+      )}
 
-        <div className="stage-map fill">
-          <div ref={mapEl} className="real-map" />
-        </div>
+      <div className="map-legend" aria-label="Street risk">
+        <span>Safer</span>
+        <span className="risk-bar" style={{ background: riskBar }} />
+        <span>Riskier streets</span>
       </div>
     </main>
   );
