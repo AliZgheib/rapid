@@ -4,8 +4,6 @@ backend/cache/
 __pycache__/
 *.pyc
 .pytest_cache/
-# Raw police incidents (has case numbers). Regenerate with backend/scripts/pull_incident_data.py
-backend/app/graph/data/windsor_incidents.csv
 # Front-end
 frontend/node_modules/
 frontend/.next/
