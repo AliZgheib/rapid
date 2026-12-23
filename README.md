@@ -98,13 +98,11 @@ This uses seed `8700`, 15 reproducible Windsor routes, Dijkstra and A*, and risk
 
 The CSV columns include the algorithm, trial, nodes examined, runtime, route length, mean risk, risk exposure, and path cost. Compare Dijkstra and A* at the same route and risk weight; differences in objective cost should be investigated rather than excluded.
 
-## Data and A* Limitations
+## Data
 
 - The Windsor street network is downloaded from OpenStreetMap using `backend/scripts/pull_street_data.py`.
 - Police-reported incident points are downloaded from the Windsor Police ArcGIS service using `backend/scripts/pull_incident_data.py`.
 - `backend/scripts/compute_risk.py` assigns normalized street risks from nearby incidents.
-- The incident locations are anonymized to a block and should be treated as approximate historical data, not a guarantee of present safety.
-- A* uses Haversine straight-line distance from the current intersection to the goal. This is a lower bound for the stored edge lengths used in the Windsor graph, but geographic distance should not be interpreted as exact travel distance.
 
 ## Key Experiment: Algorithm Comparison
 

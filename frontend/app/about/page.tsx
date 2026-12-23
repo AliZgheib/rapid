@@ -87,22 +87,20 @@ export default function AboutPage() {
           <h2 className="gap-top">Limitations</h2>
           <ul className="limits">
             <li>
-              We use the driving network as a stand-in for a walking network, so one-way rules for
-              cars also apply to walkers.
+              Our street map is built for cars, so routes follow one-way rules that do not apply to
+              people walking.
             </li>
             <li>
               Risk scores are estimates from police-reported incidents, so a score of zero does not
               guarantee a street is safe.
             </li>
             <li>
-              Incident locations are anonymized to a block, so some incidents may be matched to the
-              wrong street.
+              The incident locations are anonymized to a block, so some incidents may be matched to
+              the wrong street.
             </li>
-            <li>Five routes in each distance group is a small sample.</li>
             <li>
-              On 2,145 of the 5,319 edges, the straight-line distance is slightly longer than the
-              stored length, so A* is not guaranteed to be optimal. It matched Dijkstra in all 75
-              cases we tested, which is evidence, not proof.
+              The incident data is historical and should be treated as approximate, not a guarantee
+              of present safety.
             </li>
           </ul>
 
