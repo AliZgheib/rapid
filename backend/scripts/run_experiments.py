@@ -216,7 +216,7 @@ def main() -> None:
                         "nodes_examined": result["metrics"]["nodes_examined"],
                         "runtime_ms": result["metrics"]["run_time_ms"],
                         "route_length_m": result["metrics"]["route_length"],
-                        "mean_risk": result["metrics"]["route_risk"],
+                        "mean_risk": result["metrics"]["mean_edge_risk"],
                         "risk_exposure": route_risk_exposure(graph, result["path"]),
                         "path_cost": round(result["cost"], 6),
                     })
