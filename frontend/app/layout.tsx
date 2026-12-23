@@ -15,8 +15,8 @@ const text = Public_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Safest Route Planning",
-    template: "%s | Safest Route Planning",
+    default: "RAPID: Safest Route Planning",
+    template: "%s | RAPID",
   },
   description: "COMP 8700 Team T02: search algorithms on a street map with risk scores",
 };

@@ -24,7 +24,7 @@ export default function Logo() {
         <circle cx="13" cy="25" r="2.3" fill="#4f7f63" />
         <circle cx="23" cy="13.6" r="2.7" fill="#2f5d80" />
       </svg>
-      <span>Safest Route</span>
+      <span>RAPID</span>
     </>
   );
 }
