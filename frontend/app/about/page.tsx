@@ -74,12 +74,6 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
-          <p className="muted note">
-            The team may also explore breadth-first, greedy best-first and bidirectional search if
-            time allows. These come from <em>Artificial Intelligence: A Modern Approach</em>,
-            Chapter 3.
-          </p>
-
           <h2 className="gap-top">What we measure</h2>
           <div className="grid four">
             {metrics.map((m) => (
@@ -90,13 +84,35 @@ export default function AboutPage() {
             ))}
           </div>
 
+          <h2 className="gap-top">Limitations</h2>
+          <ul className="limits">
+            <li>
+              We use the driving network as a stand-in for a walking network, so one-way rules for
+              cars also apply to walkers.
+            </li>
+            <li>
+              Risk scores are estimates from police-reported incidents, so a score of zero does not
+              guarantee a street is safe.
+            </li>
+            <li>
+              Incident locations are anonymized to a block, so some incidents may be matched to the
+              wrong street.
+            </li>
+            <li>Five routes in each distance group is a small sample.</li>
+            <li>
+              On 2,145 of the 5,319 edges, the straight-line distance is slightly longer than the
+              stored length, so A* is not guaranteed to be optimal. It matched Dijkstra in all 75
+              cases we tested, which is evidence, not proof.
+            </li>
+          </ul>
+
           <h2 className="gap-top">Data and status</h2>
           <p className="muted note">
             The Windsor map uses streets from OpenStreetMap and incidents from the Windsor Police
             Service Incident Dashboard (December 2024 to December 2026). The police data is
             anonymized to the block, so locations are approximate. The Home page animates a search
-            on a small example map. Running the algorithms on the Windsor map is the next
-            step.
+            on a small example map. The Windsor map runs both algorithms on the real
+            street network.
           </p>
 
           <p className="muted note">
