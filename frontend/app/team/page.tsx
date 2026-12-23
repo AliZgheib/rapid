@@ -6,30 +6,43 @@ export const metadata: Metadata = { title: "Team" };
 export default function TeamPage() {
   return (
     <main className="stage-wrap screen team-screen">
-      <header className="banner">
-        <p className="eyebrow">Team T02</p>
-        <h1>The team</h1>
-        <p className="banner-lead">
-          Five students in COMP 8700 Introduction to Artificial Intelligence, University of Windsor.
-        </p>
-      </header>
-
-      <div className="team-grid">
-        {team.map((m) => (
-          <article key={m.name} className="card member">
-            <div className="monogram" aria-hidden="true">
-              {m.initials}
+      <div className="team-split">
+        <section>
+          <p className="eyebrow">Team T02</p>
+          <h1>The team</h1>
+          <dl className="team-facts">
+            <div>
+              <dt>Course</dt>
+              <dd>COMP 8700 Introduction to Artificial Intelligence</dd>
             </div>
-            <h3>{m.name}</h3>
-            {m.focus && m.focus.length > 0 && (
-              <ul className="tags">
-                {m.focus.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
-            )}
-          </article>
-        ))}
+            <div>
+              <dt>Instructor</dt>
+              <dd>Dr. Dan Wu</dd>
+            </div>
+            <div>
+              <dt>Project</dt>
+              <dd>Safest Route Planning Using Search Algorithms</dd>
+            </div>
+            <div>
+              <dt>Term</dt>
+              <dd>Fall 2026, University of Windsor</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="card team-list">
+          <h3>Members</h3>
+          <ul>
+            {team.map((m) => (
+              <li key={m.name}>
+                <span className="team-dot" aria-hidden="true">
+                  {m.initials}
+                </span>
+                {m.name}
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </main>
   );
