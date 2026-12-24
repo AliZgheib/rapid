@@ -29,8 +29,8 @@ The system demonstrates how heuristic-guided search can achieve better performan
 ## Setup
 
 ```bash
-git clone https://github.com/AliZgheib/safest-route-planner.git
-cd safest-route-planner
+git clone https://github.com/AliZgheib/rapid.git
+cd rapid
 ```
 
 ## Run Commands
