@@ -1,1 +1,1 @@
-"""Back end of the safest route planner."""
+"""Back end of RAPID, the risk-aware pedestrian router."""

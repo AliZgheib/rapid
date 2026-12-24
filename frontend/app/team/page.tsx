@@ -21,7 +21,7 @@ export default function TeamPage() {
             </div>
             <div>
               <dt>Project</dt>
-              <dd>Safest Route Planning Using Search Algorithms</dd>
+              <dd>RAPID: Risk-Aware Pedestrian Routing Integrating Distance</dd>
             </div>
             <div>
               <dt>Term</dt>

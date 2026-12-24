@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import health, routes, windsor
 
-app = FastAPI(title="Safest Route Planning API")
+app = FastAPI(title="RAPID API")
 
 # Websites that may call this API from a browser:
 # - the front end on port 3000 while developing,
