@@ -49,7 +49,7 @@ admissible heuristic on the Windsor graph. Windsor routes support `algorithm=ast
 
 From the `backend` folder, the server reloads by itself when you save a file:
 
-```
+```bash
 .venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000    # Git Bash
 .venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000    # Windows PowerShell or cmd
 .venv/bin/python -m uvicorn app.main:app --reload --port 8000            # macOS / Linux
@@ -59,12 +59,18 @@ Open http://localhost:8000/docs to try the endpoints in the browser.
 
 Compare A* and Dijkstra on selected Windsor intersections from the `backend` folder with:
 
+```bash
+.venv/Scripts/python.exe scripts/compare_routes.py --start 256885149 --goal 4309985766 --risk-weight 1.0    # Windows
+.venv/bin/python scripts/compare_routes.py --start 256885149 --goal 4309985766 --risk-weight 1.0             # macOS / Linux
 ```
-python scripts/compare_routes.py --start 123 --goal 456 --risk-weight 1.0
-```
+
+(Node IDs are found in `scripts/experimental_routes.json`; example above uses route short-01)
 
 Run the backend unit tests from the `backend` folder with:
 
+```bash
+.venv/Scripts/python.exe -m unittest discover -s tests    # Windows
+.venv/bin/python -m unittest discover -s tests             # macOS / Linux
 ```
-python -m unittest discover -s tests
-```
+
+Expected: **20 tests pass in ~0.045 seconds**
