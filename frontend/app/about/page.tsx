@@ -56,17 +56,21 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="about-block">
         <div className="container">
-          <h2>Algorithms</h2>
-          <div className="grid two">
-            <div className="card">
+          <header className="section-head">
+            <p className="section-label" data-n="01">Method</p>
+            <h2>Algorithms</h2>
+            <p className="lede">Two standard search algorithms, run on the same street graph and the same cost.</p>
+          </header>
+          <div className="tiles two">
+            <div className="tile">
               <h3>Dijkstra (uniform-cost search)</h3>
               <p className="muted">
                 Always expands the cheapest route so far, so it finds the lowest-cost route.
               </p>
             </div>
-            <div className="card">
+            <div className="tile">
               <h3>A* search</h3>
               <p className="muted">
                 Adds a straight-line distance estimate to guide the search, so it heads toward the
@@ -74,18 +78,67 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
-          <h2 className="gap-top">What we measure</h2>
-          <div className="grid four">
+
+          <h3 className="sub-title">What we measure</h3>
+          <div className="tiles four">
             {metrics.map((m) => (
-              <div className="card" key={m.title}>
+              <div className="tile" key={m.title}>
                 <h3>{m.title}</h3>
                 <p className="muted">{m.text}</p>
               </div>
             ))}
           </div>
+        </div>
+      </section>
 
-          <h2 className="gap-top">Limitations</h2>
-          <ul className="limits">
+      <section className="about-block alt">
+        <div className="container">
+          <header className="section-head">
+            <p className="section-label" data-n="02">Results</p>
+            <h2>Experiment</h2>
+            <p className="lede">
+              We ran Dijkstra and A* on 15 Windsor routes (5 short, 5 medium, 5 long) at 5 risk
+              weights, 30 runs each, 4,500 runs in total.
+            </p>
+          </header>
+          <div className="tiles three">
+            <div className="tile tone-blue">
+              <p className="stat blue">62%</p>
+              <h3>fewer nodes examined</h3>
+              <p className="muted">
+                A* reached the same cost as Dijkstra, our baseline, on every route and risk weight,
+                with far less searching. It was also about 32% faster.
+              </p>
+            </div>
+            <div className="tile tone-green">
+              <p className="stat green">22%</p>
+              <h3>less risk exposure</h3>
+              <p className="muted">
+                At the default risk weight, the safer route added only about 0.4% to the distance,
+                roughly 11 m on average.
+              </p>
+            </div>
+            <div className="tile tone-amber">
+              <p className="stat amber">0.9%</p>
+              <h3>longer, up to risk weight 2</h3>
+              <p className="muted">
+                Past risk weight 2, a safer route can add much more distance, depending on the route.
+                A* still searches less than Dijkstra, but its lead shrinks, because its heuristic
+                only measures distance, not risk.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="about-block">
+        <div className="container">
+          <header className="section-head">
+            <p className="section-label" data-n="03">Honesty</p>
+            <h2>Limitations</h2>
+            <p className="lede">What these results do and do not tell you.</p>
+          </header>
+          <ol className="limit-list">
             <li>
               Our street map is built for cars, so routes follow one-way rules that do not apply to
               people walking.
@@ -102,22 +155,36 @@ export default function AboutPage() {
               The incident data is historical and should be treated as approximate, not a guarantee
               of present safety.
             </li>
-          </ul>
+          </ol>
+        </div>
+      </section>
 
-          <h2 className="gap-top">Data and status</h2>
-          <p className="muted note">
-            The Windsor map uses streets from OpenStreetMap and incidents from the Windsor Police
-            Service Incident Dashboard (December 2024 to December 2026). The police data is
-            anonymized to the block, so locations are approximate. The Home page animates a search
-            on a small example map. The Windsor map runs both algorithms on the real
-            street network.
-          </p>
-
-          <p className="muted note">
-            Built with Python and FastAPI for the back end, and Next.js, React and TypeScript for
-            this website. A group project for COMP 8700 Introduction to Artificial Intelligence at
-            the University of Windsor, taught by Dr. Dan Wu.
-          </p>
+      <section className="about-block alt">
+        <div className="container">
+          <header className="section-head">
+            <p className="section-label" data-n="04">Background</p>
+            <h2>Data and status</h2>
+          </header>
+          <div className="tiles two">
+            <div className="tile">
+              <h3>Data</h3>
+              <p className="muted">
+                The Windsor map uses streets from OpenStreetMap and incidents from the Windsor Police
+                Service Incident Dashboard (December 2024 to December 2026). The police data is
+                anonymized to the block, so locations are approximate. The Home page animates a
+                search on a small example map. The Windsor map runs both algorithms on the real
+                street network.
+              </p>
+            </div>
+            <div className="tile">
+              <h3>Built with</h3>
+              <p className="muted">
+                Python and FastAPI for the back end, and Next.js, React and TypeScript for this
+                website. A group project for COMP 8700 Introduction to Artificial Intelligence at
+                the University of Windsor, taught by Dr. Dan Wu.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
     </main>
