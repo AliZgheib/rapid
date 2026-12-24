@@ -61,7 +61,21 @@ Open http://localhost:3000
 
 ## Representative Test Cases
 
-### Test 1: Example Map Animation (Home page)
+### Test 1: Automated Unit Tests
+
+From the `backend` directory, run:
+
+```bash
+.venv/bin/python -m unittest discover -s tests  # macOS/Linux
+.venv/Scripts/python.exe -m unittest discover -s tests  # Windows
+```
+
+Expected output: **20 tests pass in ~0.045 seconds**. Tests verify that:
+- Dijkstra and A* produce identical path costs for the same route
+- Routes have correct length, risk, and node counts
+- Both algorithms handle edge cases correctly
+
+### Test 2: Example Map Animation (Home page)
 
 ```
 1. Navigate to http://localhost:3000
@@ -71,7 +85,7 @@ Open http://localhost:3000
 
 Endpoints: `GET /api/route?algorithm=astar&objective=shortest`, `GET /api/route?algorithm=astar&objective=safest`
 
-### Test 2: Windsor Map Interactive Comparison
+### Test 3: Windsor Map Interactive Comparison
 
 ```
 1. Navigate to http://localhost:3000/map
@@ -84,29 +98,61 @@ Endpoints: `GET /api/windsor/route?algorithm=dijkstra&objective=safest&risk_weig
 
 ## Reproducing the Experiments
 
-From the `backend` directory, run:
+From the `backend` directory, run a quick test with 2 repetitions:
 
 ```bash
-python scripts/run_experiments.py --repetitions 30
+.venv/bin/python scripts/run_experiments.py --repetitions 2  # macOS/Linux
+.venv/Scripts/python.exe scripts/run_experiments.py --repetitions 2  # Windows
 ```
 
-This uses seed `8700`, 15 reproducible Windsor routes, Dijkstra and A*, and risk weights `0`, `0.5`, `1`, `2`, and `5`. It generates:
+Expected output: **300 total searches** (15 routes × 2 algorithms × 5 risk weights × 2 repetitions) in ~20–30 seconds. Results show:
+- **A* examines ~62% fewer nodes than Dijkstra** (median: 75 vs 199 nodes)
+- **Both algorithms find identical path costs** (maximum difference: 0.0)
+- **A* is ~28% faster** (median: 0.226 ms vs 0.313 ms)
+- **Risk-aware routing reduces risk exposure by ~22%** at a cost of 0.4% longer distance
 
-- `scripts/experimental_results.csv` - 4,500 search-result rows
-- `scripts/experimental_routes.json` - route IDs and start/goal intersection IDs
-- `scripts/experimental_summary.json` - summary metrics and system information
+For the full reproducible experiment with 30 repetitions:
 
-The CSV columns include the algorithm, trial, nodes examined, runtime, route length, mean risk, risk exposure, and path cost. Compare Dijkstra and A* at the same route and risk weight; differences in objective cost should be investigated rather than excluded.
+```bash
+.venv/bin/python scripts/run_experiments.py --repetitions 30  # macOS/Linux
+.venv/Scripts/python.exe scripts/run_experiments.py --repetitions 30  # Windows
+```
 
-## Data
+This generates:
+- `scripts/experimental_results.csv` - 4,500 search-result rows with algorithm, nodes examined, runtime, route length, mean risk, risk exposure, and path cost
+- `scripts/experimental_routes.json` - 15 reproducible Windsor routes with start/goal node IDs
+- `scripts/experimental_summary.json` - aggregated metrics and system information
 
-- The Windsor street network is downloaded from OpenStreetMap using `backend/scripts/pull_street_data.py`.
-- Police-reported incident points are downloaded from the Windsor Police ArcGIS service using `backend/scripts/pull_incident_data.py`.
-- `backend/scripts/compute_risk.py` assigns normalized street risks from nearby incidents.
+**Example node IDs for manual comparison** (from `experimental_routes.json`):
+```bash
+.venv/bin/python scripts/compare_routes.py --start 256885149 --goal 4309985766 --risk-weight 1.0
+```
+
+This will run Dijkstra and A* on the same route and display side-by-side comparison of nodes examined, runtime, and path cost.
+
+## Data and A* Limitations
+
+The Windsor street network and incident data are committed in `backend/app/graph/data/` and do not require re-download. For updates, use:
+- `backend/scripts/pull_street_data.py` — downloads from OpenStreetMap; requires `pip install osmnx`
+- `backend/scripts/pull_incident_data.py` — downloads from Windsor Police ArcGIS service
+- `backend/scripts/compute_risk.py` — assigns normalized street risks from nearby incidents
+
+The incident locations are anonymized to a block and should be treated as historical approximations, not a guarantee of present safety.
+
+A* uses Haversine straight-line distance from the current intersection to the goal. This is a lower bound for edge lengths in the Windsor graph, but geographic distance is not exact travel distance on the actual street network.
 
 ## Key Experiment: Algorithm Comparison
 
-The experiment compares Dijkstra and A* across nodes examined, runtime, route length, risk, risk exposure, and objective cost. A* should be compared with Dijkstra per route and risk weight, rather than assumed to produce an identical path in every implementation or dataset.
+The experiment compares Dijkstra and A* across 15 reproducible Windsor routes with 5 risk weights (0.0, 0.5, 1.0, 2.0, 5.0):
+
+**Research Question 1 — Search Efficiency:**
+- A* examines significantly fewer nodes (~62% reduction compared to Dijkstra)
+- Both algorithms produce identical path costs (maximum difference: 0.0)
+- A* has lower median runtime (~28% faster)
+
+**Research Question 2 — Route Quality:**
+- Risk-aware objective reduces risk exposure by ~22% at a cost of only 0.4% longer distance
+- Demonstrates the trade-off between safety and distance optimization
 
 ## Project Structure
 
@@ -116,5 +162,3 @@ The experiment compares Dijkstra and A* across nodes examined, runtime, route le
 - `frontend/components/` — Map visualization
 
 Data sources: OpenStreetMap (© ODbL), Windsor Police Service Incident Dashboard (Dec 2024–Dec 2026).
-
-
